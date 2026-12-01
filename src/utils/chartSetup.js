@@ -80,35 +80,39 @@ export const lollipopDotPlugin = {
 };
 
 export function formatIndianCompact(value, kind, unit) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '0';
   if (kind === 'Percent') {
-    return `${Number(value.toFixed(2))}%`;
+    return `${Number(num.toFixed(2))}%`;
   }
   if (kind === 'Currency') {
-    const abs = Math.abs(value);
+    const abs = Math.abs(num);
     if (unit === 'Cr. Rs.' || unit === 'Rs. Crore') {
       if (abs >= 1) {
-        return `${value.toLocaleString('en-IN', { maximumFractionDigits: 2 })} Cr. Rs.`;
+        return `${num.toLocaleString('en-IN', { maximumFractionDigits: 2 })} Cr. Rs.`;
       }
-      return value.toFixed(2);
+      return num.toFixed(2);
     }
-    return `${value.toLocaleString('en-IN', { maximumFractionDigits: 5 })} ${unit || 'Rs. Crore'}`;
+    return `${num.toLocaleString('en-IN', { maximumFractionDigits: 5 })} ${unit || 'Rs. Crore'}`;
   }
-  const abs = Math.abs(value);
+  const abs = Math.abs(num);
   if (abs >= 1e7) {
-    return `${(value / 1e7).toFixed(2).replace(/\.00$/, '')} Cr.`;
+    return `${(num / 1e7).toFixed(2).replace(/\.00$/, '')} Cr.`;
   }
   if (abs >= 1e5) {
-    return `${(value / 1e5).toFixed(2).replace(/\.00$/, '')} Lakh`;
+    return `${(num / 1e5).toFixed(2).replace(/\.00$/, '')} Lakh`;
   }
-  return value.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  return num.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 }
 
 export function formatExactValue(value, kind) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '0';
   if (kind === 'Percent') {
-    return `${Number(value.toFixed(2))}%`;
+    return `${Number(num.toFixed(2))}%`;
   }
   if (kind === 'Currency') {
-    return value.toLocaleString('en-IN', { maximumFractionDigits: 5 });
+    return num.toLocaleString('en-IN', { maximumFractionDigits: 5 });
   }
-  return Math.round(value).toLocaleString('en-IN');
+  return num.toLocaleString('en-IN', { maximumFractionDigits: 5 });
 }

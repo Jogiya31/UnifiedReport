@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { SCHEMES_DATA } from '../data/unifiedReportData';
 
 export const FILTER_LABEL_CLASS =
   'block font-semibold text-slate-800 mb-0.5 truncate';
@@ -7,33 +6,24 @@ export const FILTER_LABEL_CLASS =
 export const FILTER_SELECT_CLASS =
   'w-full h-6 px-1.5 text-[11px] bg-white border border-slate-700 text-slate-900 focus:outline-none';
 
-const PERIODICITIES = [
-  'Daily',
-  'Weekly',
-  'Monthly',
-  'Quarterly',
-  'Half Yearly',
-  'Yearly',
-];
-
 export function OverviewFilterStrip({
   filters,
   onUpdateFilters,
+  filterOptions,
   leadingFilters,
   totalColumns = 8,
 }) {
-  const allSectors = useMemo(
-    () => Array.from(new Set(SCHEMES_DATA.map((s) => s.sector))),
-    []
-  );
+  const periodicities = filterOptions?.periodicities ?? [];
+  const granularities = filterOptions?.granularities ?? [];
+  const sectors = filterOptions?.sectors ?? [];
 
-  const allDepartments = useMemo(() => {
-    const pool =
-      filters.sector === 'All'
-        ? SCHEMES_DATA
-        : SCHEMES_DATA.filter((s) => s.sector === filters.sector);
-    return Array.from(new Set(pool.map((s) => s.department))).sort();
-  }, [filters.sector]);
+  const departments = useMemo(() => {
+    if (!filterOptions) return [];
+    if (filters.sector === 'All') {
+      return filterOptions.departments ?? [];
+    }
+    return filterOptions.departmentsBySector?.[filters.sector] ?? [];
+  }, [filterOptions, filters.sector]);
 
   const gridColsClass =
     totalColumns === 10
@@ -57,7 +47,7 @@ export function OverviewFilterStrip({
           className={FILTER_SELECT_CLASS}
         >
           <option value="All">(All)</option>
-          {PERIODICITIES.map((p) => (
+          {periodicities.map((p) => (
             <option key={p} value={p}>
               {p}
             </option>
@@ -78,9 +68,11 @@ export function OverviewFilterStrip({
           className={FILTER_SELECT_CLASS}
         >
           <option value="All">(All)</option>
-          <option value="National">National</option>
-          <option value="State">State</option>
-          <option value="District">District</option>
+          {granularities.map((g) => (
+            <option key={g} value={g}>
+              {g}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -95,7 +87,7 @@ export function OverviewFilterStrip({
           className={FILTER_SELECT_CLASS}
         >
           <option value="All">(All)</option>
-          {allSectors.map((sec) => (
+          {sectors.map((sec) => (
             <option key={sec} value={sec}>
               {sec}
             </option>
@@ -112,7 +104,7 @@ export function OverviewFilterStrip({
           className={FILTER_SELECT_CLASS}
         >
           <option value="All">(All)</option>
-          {allDepartments.map((dept) => (
+          {departments.map((dept) => (
             <option key={dept} value={dept}>
               {dept}
             </option>

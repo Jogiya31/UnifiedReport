@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bar, Doughnut } from 'react-chartjs-2';
-import { SCHEMES_DATA } from '../../data/unifiedReportData';
 import {
   centerTextPlugin,
   formatExactValue,
@@ -14,21 +13,28 @@ const GENDER_COLORS = {
   Male: '#5086a7',
   Female: '#e28b3b',
   Transgender: '#da5853',
+  Other: '#849eb8',
 };
 
 const SOCIAL_COLORS = {
   'SC Category': '#e28b3b',
   'ST Category': '#5086a7',
+  'SC/ST': '#97c188',
+  'OBC Category': '#7ebc79',
+  Minority: '#b497bd',
+  Other: '#849eb8',
 };
 
 export function NationalView({
+  schemes,
+  filterOptions,
   selectedSchemeId,
   onSelectSchemeId,
   filters,
   onUpdateFilters,
 }) {
   const matchingSchemes = useMemo(() => {
-    return SCHEMES_DATA.filter((s) => {
+    return schemes.filter((s) => {
       if (filters.granularity !== 'All' && s.granularity !== filters.granularity)
         return false;
       if (filters.sector !== 'All' && s.sector !== filters.sector) return false;
@@ -36,7 +42,7 @@ export function NationalView({
         return false;
       return true;
     });
-  }, [filters.granularity, filters.sector, filters.department]);
+  }, [schemes, filters.granularity, filters.sector, filters.department]);
 
   useEffect(() => {
     if (
@@ -51,12 +57,13 @@ export function NationalView({
     () =>
       matchingSchemes.find((s) => s.id === selectedSchemeId) ??
       matchingSchemes[0] ??
-      SCHEMES_DATA[0],
-    [matchingSchemes, selectedSchemeId]
+      schemes[0] ??
+      null,
+    [matchingSchemes, selectedSchemeId, schemes]
   );
 
   const filteredKpis = useMemo(() => {
-    if (matchingSchemes.length === 0) return [];
+    if (!scheme || matchingSchemes.length === 0) return [];
     return scheme.kpis.filter((k) => {
       if (filters.periodicity !== 'All' && k.frequency !== filters.periodicity)
         return false;
@@ -85,7 +92,7 @@ export function NationalView({
       filteredKpis.find((k) => k.name.includes('Completed Houses-Female')) ??
       filteredKpis[0];
     setSelectedKpiId(defaultKpi?.id ?? '');
-  }, [scheme.id, filteredKpis]);
+  }, [scheme?.id, filteredKpis]);
 
   const activeKpi = useMemo(() => {
     return (
@@ -250,6 +257,7 @@ export function NationalView({
   };
 
   const handleExportExcel = () => {
+    if (!scheme) return;
     const cols = [
       { header: 'KPI', accessor: (r) => r.name },
       { header: 'KPI Category', accessor: (r) => r.kpiCategory },
@@ -286,7 +294,7 @@ export function NationalView({
           </div>
           <select
             aria-label="Select Scheme"
-            value={matchingSchemes.length === 0 ? '' : scheme.id}
+            value={matchingSchemes.length === 0 || !scheme ? '' : scheme.id}
             onChange={(e) => onSelectSchemeId(e.target.value)}
             className="w-full bg-white text-slate-900 text-xs font-medium border border-slate-300 px-2 py-1 focus:outline-none"
           >
@@ -308,7 +316,18 @@ export function NationalView({
       </div>
 
       {/* 8-Column Filter Strip matching Overview */}
-      <OverviewFilterStrip filters={filters} onUpdateFilters={onUpdateFilters} />
+      <OverviewFilterStrip
+        filters={filters}
+        filterOptions={filterOptions}
+        onUpdateFilters={onUpdateFilters}
+      />
+
+      {!scheme ? (
+        <div className="py-12 text-center text-xs text-slate-500">
+          No scheme records available.
+        </div>
+      ) : (
+        <>
 
       {/* Selected Scheme Metadata Header */}
       <div className="pt-2 pb-1 text-center">
@@ -398,13 +417,13 @@ export function NationalView({
           <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-xs font-bold text-slate-900">
             Currency KPIs
           </div>
-          <div className="p-2.5 h-[290px] flex items-center">
+          <div className="p-2.5 h-[290px] overflow-y-auto custom-scrollbar">
             {currencyKpis.length === 0 ? (
-              <div className="w-full text-center text-xs text-slate-500">
+              <div className="h-full flex items-center justify-center text-xs text-slate-500">
                 No currency KPIs match filters
               </div>
             ) : (
-              <div className="w-full h-[210px]">
+              <div style={{ height: Math.max(250, currencyKpis.length * 28) }}>
                 <Bar
                   data={{
                     labels: currencyKpis.map((k) => k.name),
@@ -427,13 +446,13 @@ export function NationalView({
           <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-xs font-bold text-slate-900">
             Percent KPIs
           </div>
-          <div className="p-2.5 h-[290px] flex items-center">
+          <div className="p-2.5 h-[290px] overflow-y-auto custom-scrollbar">
             {percentKpis.length === 0 ? (
-              <div className="w-full text-center text-xs text-slate-500">
+              <div className="h-full flex items-center justify-center text-xs text-slate-500">
                 No percent KPIs match filters
               </div>
             ) : (
-              <div className="w-full" style={{ height: Math.max(210, percentKpis.length * 42) }}>
+              <div style={{ height: Math.max(250, percentKpis.length * 36) }}>
                 <Bar
                   data={{
                     labels: percentKpis.map((k) => k.name),
@@ -460,7 +479,7 @@ export function NationalView({
             Gender wise Distribution of KPIs
           </div>
           <div className="p-3">
-            <div className="flex items-center gap-4 text-[11px] text-slate-700 mb-2">
+            <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-700 mb-2">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 bg-[#5086a7] inline-block" />
                 Male
@@ -473,6 +492,14 @@ export function NationalView({
                 <span className="w-2.5 h-2.5 bg-[#da5853] inline-block" />
                 Transgender
               </span>
+              {[...genderCompleted, ...genderSanctioned].some(
+                (k) => !k.genderTag || k.genderTag === 'Other'
+              ) && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 bg-[#849eb8] inline-block" />
+                  Other
+                </span>
+              )}
             </div>
 
             {genderCompleted.length === 0 && genderSanctioned.length === 0 ? (
@@ -480,7 +507,11 @@ export function NationalView({
                 No gender-classified KPIs under current filters
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div
+                className={`grid grid-cols-1 ${
+                  genderSanctioned.length > 0 ? 'sm:grid-cols-2' : ''
+                } gap-3`}
+              >
                 {genderCompleted.length > 0 && (
                   <div className="flex flex-col items-center">
                     <div className="w-full max-w-[220px] h-[185px]">
@@ -495,7 +526,9 @@ export function NationalView({
                       />
                     </div>
                     <div className="text-[11px] text-slate-700 mt-1">
-                      Completed Houses
+                      {scheme.name.includes('Awaas')
+                        ? 'Completed Houses'
+                        : 'Gender Distribution'}
                     </div>
                   </div>
                 )}
@@ -528,7 +561,7 @@ export function NationalView({
             Social Category wise Distribution of KPIs
           </div>
           <div className="p-3">
-            <div className="flex items-center gap-4 text-[11px] text-slate-700 mb-2">
+            <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-700 mb-2">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 bg-[#e28b3b] inline-block" />
                 SC Category
@@ -537,6 +570,30 @@ export function NationalView({
                 <span className="w-2.5 h-2.5 bg-[#5086a7] inline-block" />
                 ST Category
               </span>
+              {socialItems.some((k) => k.socialTag === 'SC/ST') && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 bg-[#97c188] inline-block" />
+                  SC/ST
+                </span>
+              )}
+              {socialItems.some((k) => k.socialTag === 'OBC Category') && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 bg-[#7ebc79] inline-block" />
+                  OBC Category
+                </span>
+              )}
+              {socialItems.some((k) => k.socialTag === 'Minority') && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 bg-[#b497bd] inline-block" />
+                  Minority
+                </span>
+              )}
+              {socialItems.some((k) => k.socialTag === 'Other') && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 bg-[#849eb8] inline-block" />
+                  Other
+                </span>
+              )}
             </div>
 
             {socialItems.length === 0 ? (
@@ -557,7 +614,9 @@ export function NationalView({
                   />
                 </div>
                 <div className="text-[11px] text-slate-700 mt-1">
-                  Completed Houses
+                  {scheme.name.includes('Awaas')
+                    ? 'Completed Houses'
+                    : 'Social Category Distribution'}
                 </div>
               </div>
             )}
@@ -720,6 +779,8 @@ export function NationalView({
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }
