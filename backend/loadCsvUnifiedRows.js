@@ -5,10 +5,14 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const CSV_FILE_PATH = path.resolve(
+const LOCAL_CSV_PATH = path.join(__dirname, 'data', 'Unified_sample.csv');
+const PUBLIC_CSV_PATH = path.resolve(
   __dirname,
   '../public/assets/aistudio/Untitled_spreadsheet_-_Sheet1_d5e6f18b.csv'
 );
+const CSV_FILE_PATH = fs.existsSync(LOCAL_CSV_PATH)
+  ? LOCAL_CSV_PATH
+  : PUBLIC_CSV_PATH;
 
 const COLUMNS = [
   'scheme_name',

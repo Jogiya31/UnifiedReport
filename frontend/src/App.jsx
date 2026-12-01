@@ -46,7 +46,7 @@ export default function App() {
       setLoading(true);
       setLoadError('');
       try {
-        const apiBase = import.meta.env.VITE_API_BASE_URL || '';
+        const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
         const res = await fetch(`${apiBase}/api/unified-data`);
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
@@ -67,7 +67,7 @@ export default function App() {
         }
       } catch (err) {
         if (!active) return;
-        setLoadError('Failed to load unified report records from API.');
+        setLoadError('Failed to load unified report records from backend API.');
       } finally {
         if (active) setLoading(false);
       }

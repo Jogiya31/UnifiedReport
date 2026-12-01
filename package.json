@@ -5,14 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.js",
-    "dev:backend": "node backend/server.js",
-    "dev:frontend": "vite --port 3000 --host 0.0.0.0",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
     "start": "node scripts/start.js",
-    "start:backend": "node backend/server.js",
-    "build": "vite build",
-    "preview": "vite preview --port 3000 --host 0.0.0.0",
-    "clean": "rm -rf dist",
-    "lint": "tsc --noEmit"
+    "start:backend": "npm --prefix backend run start",
+    "start:frontend": "npm --prefix frontend run preview",
+    "build": "npm --prefix frontend run build && rm -rf dist && cp -r frontend/dist dist",
+    "preview": "npm --prefix frontend run preview",
+    "clean": "rm -rf dist frontend/dist",
+    "lint": "tsc -p frontend/tsconfig.json --noEmit"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

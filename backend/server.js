@@ -13,8 +13,10 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.join(__dirname, '.env') });
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
-// Dedicated backend port (kept separate from frontend Vite port 3000)
-const BACKEND_PORT = Number(process.env.BACKEND_PORT || process.env.API_PORT || 5000);
+// Dedicated backend port (defaults to 5000; honors BACKEND_PORT when orchestrated alongside frontend)
+const BACKEND_PORT = Number(
+  process.env.BACKEND_PORT || process.env.API_PORT || process.env.PORT || 5000
+);
 
 let poolPromise = null;
 

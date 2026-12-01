@@ -18,12 +18,12 @@
     "jsx": "react-jsx",
     "paths": {
       "@/*": [
-        "./*"
+        "./frontend/src/*"
       ]
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src/**/*.js", "src/**/*.jsx", "vite.config.js"],
-  "exclude": ["dist"]
+  "include": ["frontend/src/**/*.js", "frontend/src/**/*.jsx", "frontend/vite.config.js"],
+  "exclude": ["dist", "frontend/dist"]
 }
