@@ -1,9 +1,6 @@
 import { useMemo, useState } from "react";
 import { Bar, Doughnut } from "react-chartjs-2";
-import { SCHEMES_DATA } from "../../data/unifiedReportData";
 import { centerTextPlugin, formatExactValue } from "../../utils/chartSetup";
-import { exportToCSV, exportToExcel } from "../../utils/exportUtils";
-import { ExportButtons } from "../ExportButtons";
 import { OverviewFilterStrip } from "../OverviewFilterStrip";
 
 const SECTOR_PALETTE = {
@@ -13,6 +10,7 @@ const SECTOR_PALETTE = {
   "Social & Welfare": "#d9b8d4",
   "Technology & Governance": "#8cb3c9",
   "Agriculture & Rural": "#b2df8a",
+  "Human Resources": "#a1d99b",
 };
 
 const DEPT_PALETTE = [
@@ -57,6 +55,8 @@ function filterKpisForScheme(kpis, filters) {
 }
 
 export function OverviewView({
+  schemes = [],
+  filterOptions,
   filters,
   onUpdateFilters,
   onOpenSchemeInNational,
@@ -64,27 +64,32 @@ export function OverviewView({
   const [listViewOpen, setListViewOpen] = useState(false);
 
   const filteredSchemes = useMemo(() => {
-    return SCHEMES_DATA.map((sch) => ({
-      ...sch,
-      filteredKpis: filterKpisForScheme(sch.kpis, filters),
-    })).filter((sch) => {
-      if (
-        filters.periodicity !== "All" &&
-        sch.periodicity !== filters.periodicity
-      )
-        return false;
-      if (
-        filters.granularity !== "All" &&
-        sch.granularity !== filters.granularity
-      )
-        return false;
-      if (filters.sector !== "All" && sch.sector !== filters.sector)
-        return false;
-      if (filters.department !== "All" && sch.department !== filters.department)
-        return false;
-      return sch.filteredKpis.length > 0;
-    });
-  }, [filters]);
+    return schemes
+      .map((sch) => ({
+        ...sch,
+        filteredKpis: filterKpisForScheme(sch.kpis, filters),
+      }))
+      .filter((sch) => {
+        if (
+          filters.periodicity !== "All" &&
+          sch.periodicity !== filters.periodicity
+        )
+          return false;
+        if (
+          filters.granularity !== "All" &&
+          sch.granularity !== filters.granularity
+        )
+          return false;
+        if (filters.sector !== "All" && sch.sector !== filters.sector)
+          return false;
+        if (
+          filters.department !== "All" &&
+          sch.department !== filters.department
+        )
+          return false;
+        return sch.filteredKpis.length > 0;
+      });
+  }, [schemes, filters]);
 
   const groupedListRows = useMemo(() => {
     const sortedSchemes = [...filteredSchemes].sort((a, b) => {
@@ -510,54 +515,6 @@ export function OverviewView({
     },
   };
 
-  const handleExportOverviewExcel = () => {
-    if (listViewOpen) {
-      exportToExcel(
-        "unified-report-schemes-kpis-list",
-        "UNIFIED REPORT - Sector, Ministry & KPI List",
-        [
-          ["Granularity", filters.granularity],
-          ["Schemes", String(summary.schemesCount)],
-          ["KPIs", String(groupedListRows.length)],
-        ],
-        [
-          { header: "Sector Name", accessor: (r) => r.sector },
-          { header: "Department Name", accessor: (r) => r.department },
-          { header: "Scheme Granularity", accessor: (r) => r.granularity },
-          { header: "Scheme Name", accessor: (r) => r.schemeName },
-          { header: "Data Time Range", accessor: (r) => r.dataTimeRange },
-          { header: "KPI", accessor: (r) => r.kpi.name },
-          { header: "Unit (National)", accessor: (r) => r.kpi.unit },
-          { header: "KPI Value (National)", accessor: (r) => r.kpi.value },
-        ],
-        groupedListRows,
-      );
-      return;
-    }
-
-    const cols = [
-      { header: "Scheme Name", accessor: (r) => r.name },
-      { header: "Sector", accessor: (r) => r.sector },
-      { header: "Ministry", accessor: (r) => r.ministry },
-      { header: "Department", accessor: (r) => r.department },
-      { header: "Granularity", accessor: (r) => r.granularity },
-      { header: "Periodicity", accessor: (r) => r.periodicity },
-      { header: "KPIs Count", accessor: (r) => r.filteredKpis.length },
-      { header: "DGQI Score", accessor: (r) => r.dgqiSchemeScore },
-    ];
-    exportToExcel(
-      "unified-report-overview",
-      "UNIFIED REPORT All KPI - Overview",
-      [
-        ["Schemes", String(summary.schemesCount)],
-        ["Ministries & Depts", String(summary.deptCount)],
-        ["Sectors", String(summary.sectorCount)],
-        ["Total KPIs", String(summary.totalKpis)],
-      ],
-      cols,
-      schemeKpiSorted,
-    );
-  };
 
   if (listViewOpen) {
     return (
@@ -694,6 +651,7 @@ export function OverviewView({
       <OverviewFilterStrip
         filters={filters}
         onUpdateFilters={onUpdateFilters}
+        filterOptions={filterOptions}
       />
 
       {/* KPI Tiles Row */}

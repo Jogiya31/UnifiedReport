@@ -1,16 +1,20 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import express from 'express';
 import sql from 'mssql';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { loadCsvUnifiedRows } from './server/loadCsvUnifiedRows.js';
-import { SAMPLE_UNIFIED_ROWS } from './server/sampleUnifiedRows.js';
+import { loadCsvUnifiedRows } from './loadCsvUnifiedRows.js';
+import { SAMPLE_UNIFIED_ROWS } from './sampleUnifiedRows.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
-const isProduction = process.env.NODE_ENV === 'production';
+// Load backend/.env first if present, then root .env without overriding already-set variables
+dotenv.config({ path: path.join(__dirname, '.env') });
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
+
+// Dedicated backend port (kept separate from frontend Vite port 3000)
+const BACKEND_PORT = Number(process.env.BACKEND_PORT || process.env.API_PORT || 5000);
 
 let poolPromise = null;
 
@@ -235,14 +239,45 @@ async function fetchUnifiedRowsFromMssql(queryParams) {
   return result.recordset.map(normalizeDbRow);
 }
 
-async function startServer() {
+function createCorsMiddleware() {
+  const configuredOrigins = (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  return (req, res, next) => {
+    const reqOrigin = req.headers.origin;
+    if (configuredOrigins.length > 0) {
+      if (reqOrigin && configuredOrigins.includes(reqOrigin)) {
+        res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+      }
+    } else if (reqOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+    } else {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+    }
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  };
+}
+
+function startBackendServer() {
   const app = express();
   app.use(express.json());
+  app.use(createCorsMiddleware());
 
   app.get('/api/health', (_req, res) => {
     res.json({
       status: 'ok',
-      dbMode: isMssqlConfigured() ? 'mssql' : 'sample',
+      port: BACKEND_PORT,
+      dbMode: isMssqlConfigured() ? 'mssql' : 'csv-db',
     });
   });
 
@@ -293,24 +328,13 @@ async function startServer() {
     }
   });
 
-  if (!isProduction) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
-  }
-
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server running on http://0.0.0.0:${PORT} (DB mode: ${isMssqlConfigured() ? 'mssql' : 'sample'})`);
+  app.listen(BACKEND_PORT, '0.0.0.0', () => {
+    console.log(
+      `Backend API server running on http://0.0.0.0:${BACKEND_PORT} (DB mode: ${
+        isMssqlConfigured() ? 'mssql' : 'csv-db'
+      })`
+    );
   });
 }
 
-startServer();
+startBackendServer();
