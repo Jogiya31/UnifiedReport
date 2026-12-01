@@ -1,9 +1,4 @@
-interface ExportButtonsProps {
-  onExportExcel: () => void;
-  onExportPDF: () => void;
-}
-
-export function ExportButtons({ onExportExcel, onExportPDF }: ExportButtonsProps) {
+export function ExportButtons({ onExportExcel, onExportPDF }) {
   return (
     <div className="flex items-center gap-2 shrink-0 no-print">
       <button
@@ -15,9 +10,23 @@ export function ExportButtons({ onExportExcel, onExportPDF }: ExportButtonsProps
       >
         <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
           <rect x="2" y="3" width="14" height="18" rx="1.5" fill="#1d6f42" />
-          <rect x="13" y="5" width="9" height="14" rx="1" fill="#ffffff" stroke="#1d6f42" strokeWidth="1.2" />
+          <rect
+            x="13"
+            y="5"
+            width="9"
+            height="14"
+            rx="1"
+            fill="#ffffff"
+            stroke="#1d6f42"
+            strokeWidth="1.2"
+          />
           <path d="M15 8.5h5M15 11.5h5M15 14.5h5" stroke="#1d6f42" strokeWidth="1.2" />
-          <path d="M5.5 8.5l5 7M10.5 8.5l-5 7" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" />
+          <path
+            d="M5.5 8.5l5 7M10.5 8.5l-5 7"
+            stroke="#ffffff"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
         </svg>
       </button>
 

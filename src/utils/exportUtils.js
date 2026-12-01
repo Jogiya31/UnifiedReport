@@ -1,9 +1,4 @@
-export interface ExportColumn<T> {
-  header: string;
-  accessor: (row: T) => string | number;
-}
-
-function triggerDownload(blob: Blob, filename: string) {
+function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -14,7 +9,7 @@ function triggerDownload(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function escapeCsvCell(value: string | number): string {
+function escapeCsvCell(value) {
   const str = String(value ?? '');
   if (str.includes(',') || str.includes('"') || str.includes('\n')) {
     return `"${str.replace(/"/g, '""')}"`;
@@ -22,11 +17,7 @@ function escapeCsvCell(value: string | number): string {
   return str;
 }
 
-export function exportToCSV<T>(
-  filename: string,
-  columns: ExportColumn<T>[],
-  rows: T[]
-) {
+export function exportToCSV(filename, columns, rows) {
   const headers = columns.map((c) => escapeCsvCell(c.header)).join(',');
   const body = rows
     .map((row) => columns.map((c) => escapeCsvCell(c.accessor(row))).join(','))
@@ -37,7 +28,7 @@ export function exportToCSV<T>(
   triggerDownload(blob, filename.endsWith('.csv') ? filename : `${filename}.csv`);
 }
 
-function escapeHtml(value: string | number): string {
+function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -45,13 +36,7 @@ function escapeHtml(value: string | number): string {
     .replace(/"/g, '&quot;');
 }
 
-export function exportToExcel<T>(
-  filename: string,
-  reportTitle: string,
-  metadataPairs: Array<[string, string]>,
-  columns: ExportColumn<T>[],
-  rows: T[]
-) {
+export function exportToExcel(filename, reportTitle, metadataPairs, columns, rows) {
   const metaRows = metadataPairs
     .map(
       ([k, v]) =>
@@ -100,33 +85,30 @@ export function exportToExcel<T>(
   triggerDownload(blob, filename.endsWith('.xls') ? filename : `${filename}.xls`);
 }
 
-export function exportToJSON(filename: string, payload: unknown) {
+export function exportToJSON(filename, payload) {
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: 'application/json;charset=utf-8;',
   });
   triggerDownload(blob, filename.endsWith('.json') ? filename : `${filename}.json`);
 }
 
-export function exportSvgElementToSvg(svgElement: SVGSVGElement, filename: string) {
-  const clone = svgElement.cloneNode(true) as SVGSVGElement;
+export function exportSvgElementToSvg(svgElement, filename) {
+  const clone = svgElement.cloneNode(true);
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   const serializer = new XMLSerializer();
-  const source = '<?xml version="1.0" standalone="no"?>\r\n' + serializer.serializeToString(clone);
+  const source =
+    '<?xml version="1.0" standalone="no"?>\r\n' + serializer.serializeToString(clone);
   const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
   triggerDownload(blob, filename.endsWith('.svg') ? filename : `${filename}.svg`);
 }
 
-export function exportSvgElementToPng(
-  svgElement: SVGSVGElement,
-  filename: string,
-  caption?: string
-) {
+export function exportSvgElementToPng(svgElement, filename, caption) {
   const rect = svgElement.getBoundingClientRect();
   const width = Math.max(800, Math.round(rect.width * 2));
   const height = Math.max(500, Math.round(rect.height * 2));
   const paddingTop = caption ? 56 : 24;
 
-  const clone = svgElement.cloneNode(true) as SVGSVGElement;
+  const clone = svgElement.cloneNode(true);
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', String(width));
   clone.setAttribute('height', String(height));

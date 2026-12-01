@@ -3,9 +3,8 @@ import { TabHeader } from './components/TabHeader';
 import { NationalView } from './components/views/NationalView';
 import { OverviewView } from './components/views/OverviewView';
 import { StateView } from './components/views/StateView';
-import type { OverviewFilterState, ReportTab } from './types/unifiedReport';
 
-const DEFAULT_OVERVIEW_FILTERS: OverviewFilterState = {
+const DEFAULT_OVERVIEW_FILTERS = {
   periodicity: 'All',
   granularity: 'National',
   sector: 'All',
@@ -16,7 +15,7 @@ const DEFAULT_OVERVIEW_FILTERS: OverviewFilterState = {
   targetKpi: 'All',
 };
 
-const DEFAULT_PAGE_FILTERS: OverviewFilterState = {
+const DEFAULT_PAGE_FILTERS = {
   periodicity: 'All',
   granularity: 'All',
   sector: 'All',
@@ -28,26 +27,20 @@ const DEFAULT_PAGE_FILTERS: OverviewFilterState = {
 };
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ReportTab>('overview');
-  const [overviewFilters, setOverviewFilters] = useState<OverviewFilterState>(
-    DEFAULT_OVERVIEW_FILTERS
-  );
-  const [nationalFilters, setNationalFilters] = useState<OverviewFilterState>(
-    DEFAULT_PAGE_FILTERS
-  );
-  const [stateFilters, setStateFilters] = useState<OverviewFilterState>(
-    DEFAULT_PAGE_FILTERS
-  );
-  const [nationalSchemeId, setNationalSchemeId] = useState<string>('pmay_g');
-  const [stateSchemeId, setStateSchemeId] = useState<string>('mgnrega');
-  const [selectedStateId, setSelectedStateId] = useState<string>('ap');
+  const [activeTab, setActiveTab] = useState('overview');
+  const [overviewFilters, setOverviewFilters] = useState(DEFAULT_OVERVIEW_FILTERS);
+  const [nationalFilters, setNationalFilters] = useState(DEFAULT_PAGE_FILTERS);
+  const [stateFilters, setStateFilters] = useState(DEFAULT_PAGE_FILTERS);
+  const [nationalSchemeId, setNationalSchemeId] = useState('pmay_g');
+  const [stateSchemeId, setStateSchemeId] = useState('mgnrega');
+  const [selectedStateId, setSelectedStateId] = useState('ap');
 
-  const handleSelectTab = (tab: ReportTab) => {
+  const handleSelectTab = (tab) => {
     if (tab === 'district' || tab === 'other') return;
     setActiveTab(tab);
   };
 
-  const handleOpenSchemeInNational = (schemeId: string) => {
+  const handleOpenSchemeInNational = (schemeId) => {
     setNationalSchemeId(schemeId);
     setNationalFilters(DEFAULT_PAGE_FILTERS);
     setActiveTab('national');

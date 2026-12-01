@@ -6,7 +6,6 @@ import {
   Legend,
   LinearScale,
   Tooltip,
-  type Plugin,
 } from 'chart.js';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
 
@@ -20,13 +19,10 @@ ChartJS.register(
   ChartDataLabels
 );
 
-export const centerTextPlugin: Plugin<'doughnut'> = {
+export const centerTextPlugin = {
   id: 'centerTextPlugin',
   afterDraw(chart) {
-    const pluginOpts = (chart.options.plugins as Record<string, unknown> | undefined)
-      ?.centerText as
-      | { line1?: string; line2?: string; color?: string }
-      | undefined;
+    const pluginOpts = chart.options.plugins?.centerText;
     if (!pluginOpts || (!pluginOpts.line1 && !pluginOpts.line2)) return;
 
     const { ctx, chartArea } = chart;
@@ -55,11 +51,10 @@ export const centerTextPlugin: Plugin<'doughnut'> = {
   },
 };
 
-export const lollipopDotPlugin: Plugin<'bar'> = {
+export const lollipopDotPlugin = {
   id: 'lollipopDotPlugin',
   afterDatasetsDraw(chart) {
-    const enabled = (chart.options.plugins as Record<string, unknown> | undefined)
-      ?.lollipopDot as { color?: string; radius?: number } | undefined;
+    const enabled = chart.options.plugins?.lollipopDot;
     if (!enabled) return;
 
     const { ctx } = chart;
@@ -84,11 +79,7 @@ export const lollipopDotPlugin: Plugin<'bar'> = {
   },
 };
 
-export function formatIndianCompact(
-  value: number,
-  kind: 'Numerical' | 'Currency' | 'Percent',
-  unit?: string
-): string {
+export function formatIndianCompact(value, kind, unit) {
   if (kind === 'Percent') {
     return `${Number(value.toFixed(2))}%`;
   }
@@ -112,10 +103,7 @@ export function formatIndianCompact(
   return value.toLocaleString('en-IN', { maximumFractionDigits: 0 });
 }
 
-export function formatExactValue(
-  value: number,
-  kind: 'Numerical' | 'Currency' | 'Percent'
-): string {
+export function formatExactValue(value, kind) {
   if (kind === 'Percent') {
     return `${Number(value.toFixed(2))}%`;
   }

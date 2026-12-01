@@ -1,4 +1,3 @@
-import type { ChartData, ChartOptions } from 'chart.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Bar, Doughnut } from 'react-chartjs-2';
 import {
@@ -6,7 +5,6 @@ import {
   SCHEMES_DATA,
   STATES_LIST,
 } from '../../data/unifiedReportData';
-import type { KpiItem, OverviewFilterState } from '../../types/unifiedReport';
 import {
   centerTextPlugin,
   formatExactValue,
@@ -21,21 +19,7 @@ import {
   OverviewFilterStrip,
 } from '../OverviewFilterStrip';
 
-interface StateViewProps {
-  selectedSchemeId: string;
-  onSelectSchemeId: (id: string) => void;
-  selectedStateId: string;
-  onSelectStateId: (id: string) => void;
-  filters: OverviewFilterState;
-  onUpdateFilters: (patch: Partial<OverviewFilterState>) => void;
-}
-
-function scaleKpi(
-  kpi: KpiItem,
-  shareFactor: number,
-  perfFactor: number,
-  districtShareFactor?: number
-): KpiItem {
+function scaleKpi(kpi, shareFactor, perfFactor, districtShareFactor) {
   if (kpi.kind === 'Percent') {
     const val = Math.min(99.8, Number((kpi.value * perfFactor).toFixed(2)));
     return { ...kpi, value: val };
@@ -55,7 +39,7 @@ export function StateView({
   onSelectStateId,
   filters,
   onUpdateFilters,
-}: StateViewProps) {
+}) {
   const matchingSchemes = useMemo(() => {
     return SCHEMES_DATA.filter((s) => {
       if (filters.granularity !== 'All' && s.granularity !== filters.granularity)
@@ -94,7 +78,7 @@ export function StateView({
     [selectedState.id]
   );
 
-  const [selectedDistrictId, setSelectedDistrictId] = useState<string>('ALL');
+  const [selectedDistrictId, setSelectedDistrictId] = useState('ALL');
 
   useEffect(() => {
     setSelectedDistrictId('ALL');
@@ -142,7 +126,7 @@ export function StateView({
       );
   }, [scheme, matchingSchemes.length, selectedState, activeDistrict, filters]);
 
-  const [selectedKpiId, setSelectedKpiId] = useState<string>('');
+  const [selectedKpiId, setSelectedKpiId] = useState('');
 
   useEffect(() => {
     setSelectedKpiId(stateKpis[0]?.id ?? '');
@@ -220,7 +204,6 @@ export function StateView({
     [stateKpis]
   );
 
-  // Social Category Doughnuts
   const socialGroups = useMemo(() => {
     const activeWorkers = stateKpis.filter(
       (k) => k.socialGroup === 'Active Workers' && k.socialTag
@@ -242,10 +225,7 @@ export function StateView({
     return stateKpis.filter((k) => k.isGender && k.genderTag);
   }, [stateKpis]);
 
-  const buildGreenBarOptions = (
-    items: KpiItem[],
-    kind: 'Numerical' | 'Currency' | 'Percent'
-  ): ChartOptions<'bar'> => ({
+  const buildGreenBarOptions = (items, kind) => ({
     indexAxis: 'y',
     responsive: true,
     maintainAspectRatio: false,
@@ -264,7 +244,7 @@ export function StateView({
         offset: 4,
         color: '#111827',
         font: { size: 8.5, weight: 600 },
-        formatter: (val: number, ctx) =>
+        formatter: (val, ctx) =>
           formatIndianCompact(val, kind, items[ctx.dataIndex]?.unit),
       },
     },
@@ -289,10 +269,7 @@ export function StateView({
     },
   });
 
-  const buildLollipopOptions = (
-    items: KpiItem[],
-    kind: 'Numerical' | 'Currency'
-  ): ChartOptions<'bar'> => ({
+  const buildLollipopOptions = (items, kind) => ({
     indexAxis: 'y',
     responsive: true,
     maintainAspectRatio: false,
@@ -311,10 +288,9 @@ export function StateView({
         offset: 7,
         color: '#111827',
         font: { size: 8.5, weight: 600 },
-        formatter: (val: number, ctx) =>
+        formatter: (val, ctx) =>
           formatIndianCompact(val, kind, items[ctx.dataIndex]?.unit),
       },
-      // @ts-expect-error custom lollipop dot plugin option
       lollipopDot: {
         color: '#5a9641',
         radius: 4.5,
@@ -341,9 +317,7 @@ export function StateView({
     },
   });
 
-  const buildSocialDoughnutData = (
-    items: KpiItem[]
-  ): ChartData<'doughnut'> => ({
+  const buildSocialDoughnutData = (items) => ({
     labels: items.map((k) => k.socialTag ?? 'Other'),
     datasets: [
       {
@@ -357,7 +331,7 @@ export function StateView({
     ],
   });
 
-  const buildDoughnutOptions = (items: KpiItem[]): ChartOptions<'doughnut'> => {
+  const buildDoughnutOptions = (items) => {
     const total = items.reduce((a, b) => a + b.value, 0);
     return {
       responsive: true,
@@ -378,12 +352,11 @@ export function StateView({
           offset: 4,
           color: '#111827',
           font: { size: 9, weight: 600 },
-          formatter: (val: number, ctx) => {
+          formatter: (val, ctx) => {
             const lbl = ctx.chart.data.labels?.[ctx.dataIndex] ?? '';
             return `${lbl}\n${formatIndianCompact(val, 'Numerical')}`;
           },
         },
-        // @ts-expect-error custom plugin option
         centerText: {
           line1: 'All',
           line2: formatIndianCompact(total, 'Numerical'),
@@ -398,12 +371,12 @@ export function StateView({
 
   const handleExportExcel = () => {
     const cols = [
-      { header: 'KPI', accessor: (r: KpiItem) => r.name },
-      { header: 'KPI Category', accessor: (r: KpiItem) => r.kpiCategory },
-      { header: 'Data Time Range', accessor: (r: KpiItem) => r.dataTimeRange },
-      { header: 'Unit (State)', accessor: (r: KpiItem) => r.unit },
-      { header: 'Dyn_Dist..', accessor: (r: KpiItem) => r.dynDistLabel ?? '' },
-      { header: 'KPI Value (State)', accessor: (r: KpiItem) => r.value },
+      { header: 'KPI', accessor: (r) => r.name },
+      { header: 'KPI Category', accessor: (r) => r.kpiCategory },
+      { header: 'Data Time Range', accessor: (r) => r.dataTimeRange },
+      { header: 'Unit (State)', accessor: (r) => r.unit },
+      { header: 'Dyn_Dist..', accessor: (r) => r.dynDistLabel ?? '' },
+      { header: 'KPI Value (State)', accessor: (r) => r.value },
     ];
     exportToExcel(
       `unified-report-state-${selectedState.id}-${scheme.id}`,
@@ -429,7 +402,7 @@ export function StateView({
           </div>
           <select
             aria-label="Select Scheme"
-            value={scheme.id}
+            value={matchingSchemes.length === 0 ? '' : scheme.id}
             onChange={(e) => onSelectSchemeId(e.target.value)}
             className="w-full bg-white text-slate-900 text-xs font-medium border border-slate-300 px-2 py-1 focus:outline-none"
           >
@@ -555,7 +528,6 @@ export function StateView({
           hasEmploymentGroups ? 'lg:grid-cols-5' : 'lg:grid-cols-3'
         }`}
       >
-        {/* 1. Numerical KPIs */}
         <div className="border border-slate-200 bg-white flex flex-col">
           <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
             Numerical KPIs
@@ -585,7 +557,6 @@ export function StateView({
           </div>
         </div>
 
-        {/* 2. Currency KPIs (Lollipop Chart) */}
         <div className="border border-slate-200 bg-white flex flex-col">
           <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
             Currency KPIs
@@ -616,7 +587,6 @@ export function StateView({
           </div>
         </div>
 
-        {/* 3. Percent KPIs */}
         <div className="border border-slate-200 bg-white flex flex-col">
           <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
             Percent KPIs
@@ -646,7 +616,6 @@ export function StateView({
           </div>
         </div>
 
-        {/* 4. Employment (no.) KPIs (Lollipop Chart) */}
         {hasEmploymentGroups && (
           <div className="border border-slate-200 bg-white flex flex-col">
             <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
@@ -679,7 +648,6 @@ export function StateView({
           </div>
         )}
 
-        {/* 5. Employment (Person Days) KPIs (Lollipop Chart) */}
         {hasEmploymentGroups && (
           <div className="border border-slate-200 bg-white flex flex-col">
             <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
@@ -860,7 +828,6 @@ export function StateView({
           </table>
         </div>
 
-        {/* Selected KPI Detail Footer */}
         {activeKpi && (
           <div className="p-3 bg-[#f2f6ee] border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div>

@@ -1,26 +1,12 @@
-import type { ChartData, ChartOptions } from 'chart.js';
 import { useMemo, useState } from 'react';
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { SCHEMES_DATA } from '../../data/unifiedReportData';
-import type {
-  GranularityType,
-  KpiItem,
-  OverviewFilterState,
-  PeriodicityType,
-  SchemeEntry,
-} from '../../types/unifiedReport';
 import { centerTextPlugin, formatExactValue } from '../../utils/chartSetup';
 import { exportToCSV, exportToExcel } from '../../utils/exportUtils';
 import { ExportButtons } from '../ExportButtons';
 import { OverviewFilterStrip } from '../OverviewFilterStrip';
 
-interface OverviewViewProps {
-  filters: OverviewFilterState;
-  onUpdateFilters: (patch: Partial<OverviewFilterState>) => void;
-  onOpenSchemeInNational: (schemeId: string) => void;
-}
-
-const SECTOR_PALETTE: Record<string, string> = {
+const SECTOR_PALETTE = {
   'Foreign & Security': '#b0988a',
   'Finance & Economy': '#a6cee3',
   'Infrastructure & Resources': '#fdcda0',
@@ -43,7 +29,7 @@ const DEPT_PALETTE = [
   '#f4cae4',
 ];
 
-const PERIODICITY_COLORS: Record<PeriodicityType, string> = {
+const PERIODICITY_COLORS = {
   Monthly: '#849eb8',
   Quarterly: '#dc807b',
   Yearly: '#97c188',
@@ -52,10 +38,7 @@ const PERIODICITY_COLORS: Record<PeriodicityType, string> = {
   Weekly: '#b497bd',
 };
 
-function filterKpisForScheme(
-  kpis: KpiItem[],
-  filters: OverviewFilterState
-): KpiItem[] {
+function filterKpisForScheme(kpis, filters) {
   return kpis.filter((k) => {
     if (filters.beneficiaryKpi === 'Beneficiary KPIs' && !k.isBeneficiary)
       return false;
@@ -73,25 +56,11 @@ function filterKpisForScheme(
   });
 }
 
-interface GroupedKpiRow {
-  schemeId: string;
-  sector: string;
-  department: string;
-  granularity: GranularityType;
-  schemeName: string;
-  dataTimeRange: string;
-  kpi: KpiItem;
-  sectorSpan: number;
-  deptSpan: number;
-  granSpan: number;
-  schemeSpan: number;
-}
-
 export function OverviewView({
   filters,
   onUpdateFilters,
   onOpenSchemeInNational,
-}: OverviewViewProps) {
+}) {
   const [listViewOpen, setListViewOpen] = useState(false);
 
   const filteredSchemes = useMemo(() => {
@@ -110,8 +79,7 @@ export function OverviewView({
     });
   }, [filters]);
 
-  // All schemes matching filters when in List View (or sorted by Sector -> Dept -> Granularity -> Scheme)
-  const groupedListRows: GroupedKpiRow[] = useMemo(() => {
+  const groupedListRows = useMemo(() => {
     const sortedSchemes = [...filteredSchemes].sort((a, b) => {
       const sCmp = a.sector.localeCompare(b.sector);
       if (sCmp !== 0) return sCmp;
@@ -122,7 +90,7 @@ export function OverviewView({
       return a.name.localeCompare(b.name);
     });
 
-    const flat: GroupedKpiRow[] = [];
+    const flat = [];
     for (const sch of sortedSchemes) {
       const sortedKpis = [...sch.filteredKpis].sort((a, b) =>
         a.name.localeCompare(b.name)
@@ -144,7 +112,6 @@ export function OverviewView({
       }
     }
 
-    // Compute exact rowSpan values for Sector, Department, Granularity, and Scheme
     let i = 0;
     while (i < flat.length) {
       let sEnd = i + 1;
@@ -211,14 +178,14 @@ export function OverviewView({
 
   // 1. Sector-wise Scheme count
   const sectorStats = useMemo(() => {
-    const map = new Map<string, number>();
+    const map = new Map();
     for (const sch of filteredSchemes) {
       map.set(sch.sector, (map.get(sch.sector) ?? 0) + 1);
     }
     return Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
   }, [filteredSchemes]);
 
-  const sectorChartData: ChartData<'bar'> = {
+  const sectorChartData = {
     labels: sectorStats.map(([sec]) => {
       const parts = sec.split(' & ');
       return parts.length === 2 ? [`${parts[0]} &`, parts[1]] : sec;
@@ -236,7 +203,7 @@ export function OverviewView({
     ],
   };
 
-  const sectorChartOptions: ChartOptions<'bar'> = {
+  const sectorChartOptions = {
     responsive: true,
     maintainAspectRatio: false,
     onClick: (_evt, elements) => {
@@ -283,14 +250,14 @@ export function OverviewView({
 
   // 2. Department-wise Scheme count
   const deptStats = useMemo(() => {
-    const map = new Map<string, number>();
+    const map = new Map();
     for (const sch of filteredSchemes) {
       map.set(sch.department, (map.get(sch.department) ?? 0) + 1);
     }
     return Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
   }, [filteredSchemes]);
 
-  const deptChartData: ChartData<'bar'> = {
+  const deptChartData = {
     labels: deptStats.map(([d]) => d),
     datasets: [
       {
@@ -304,7 +271,7 @@ export function OverviewView({
     ],
   };
 
-  const deptChartOptions: ChartOptions<'bar'> = {
+  const deptChartOptions = {
     indexAxis: 'y',
     responsive: true,
     maintainAspectRatio: false,
@@ -346,14 +313,14 @@ export function OverviewView({
 
   // 3. Scheme Granularity-wise Scheme count
   const granularityStats = useMemo(() => {
-    const map = new Map<GranularityType, number>();
+    const map = new Map();
     for (const sch of filteredSchemes) {
       map.set(sch.granularity, (map.get(sch.granularity) ?? 0) + 1);
     }
     return Array.from(map.entries());
   }, [filteredSchemes]);
 
-  const granularityChartData: ChartData<'doughnut'> = {
+  const granularityChartData = {
     labels: granularityStats.map(([g]) => g),
     datasets: [
       {
@@ -365,7 +332,7 @@ export function OverviewView({
     ],
   };
 
-  const granularityOptions: ChartOptions<'doughnut'> = {
+  const granularityOptions = {
     responsive: true,
     maintainAspectRatio: false,
     cutout: '64%',
@@ -393,7 +360,6 @@ export function OverviewView({
           return `${label}\n${val}`;
         },
       },
-      // @ts-expect-error custom plugin option
       centerText: {
         line1:
           granularityStats.length === 1
@@ -406,14 +372,14 @@ export function OverviewView({
 
   // 4. Periodicity-wise Scheme count
   const periodicityStats = useMemo(() => {
-    const map = new Map<PeriodicityType, number>();
+    const map = new Map();
     for (const sch of filteredSchemes) {
       map.set(sch.periodicity, (map.get(sch.periodicity) ?? 0) + 1);
     }
     return Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
   }, [filteredSchemes]);
 
-  const periodicityChartData: ChartData<'doughnut'> = {
+  const periodicityChartData = {
     labels: periodicityStats.map(([p]) => p),
     datasets: [
       {
@@ -427,7 +393,7 @@ export function OverviewView({
     ],
   };
 
-  const periodicityOptions: ChartOptions<'doughnut'> = {
+  const periodicityOptions = {
     responsive: true,
     maintainAspectRatio: false,
     cutout: '62%',
@@ -455,7 +421,6 @@ export function OverviewView({
           return `${label}\n${val}`;
         },
       },
-      // @ts-expect-error custom plugin option
       centerText: {
         line1: 'Total Schemes',
         line2: String(summary.schemesCount),
@@ -470,7 +435,7 @@ export function OverviewView({
     );
   }, [filteredSchemes]);
 
-  const schemeKpiChartData: ChartData<'bar'> = {
+  const schemeKpiChartData = {
     labels: schemeKpiSorted.map((s) => s.name),
     datasets: [
       {
@@ -484,7 +449,7 @@ export function OverviewView({
     ],
   };
 
-  const schemeKpiOptions: ChartOptions<'bar'> = {
+  const schemeKpiOptions = {
     responsive: true,
     maintainAspectRatio: false,
     onClick: (_evt, elements) => {
@@ -542,14 +507,14 @@ export function OverviewView({
           ['KPIs', String(groupedListRows.length)],
         ],
         [
-          { header: 'Sector Name', accessor: (r: GroupedKpiRow) => r.sector },
-          { header: 'Department Name', accessor: (r: GroupedKpiRow) => r.department },
-          { header: 'Scheme Granularity', accessor: (r: GroupedKpiRow) => r.granularity },
-          { header: 'Scheme Name', accessor: (r: GroupedKpiRow) => r.schemeName },
-          { header: 'Data Time Range', accessor: (r: GroupedKpiRow) => r.dataTimeRange },
-          { header: 'KPI', accessor: (r: GroupedKpiRow) => r.kpi.name },
-          { header: 'Unit (National)', accessor: (r: GroupedKpiRow) => r.kpi.unit },
-          { header: 'KPI Value (National)', accessor: (r: GroupedKpiRow) => r.kpi.value },
+          { header: 'Sector Name', accessor: (r) => r.sector },
+          { header: 'Department Name', accessor: (r) => r.department },
+          { header: 'Scheme Granularity', accessor: (r) => r.granularity },
+          { header: 'Scheme Name', accessor: (r) => r.schemeName },
+          { header: 'Data Time Range', accessor: (r) => r.dataTimeRange },
+          { header: 'KPI', accessor: (r) => r.kpi.name },
+          { header: 'Unit (National)', accessor: (r) => r.kpi.unit },
+          { header: 'KPI Value (National)', accessor: (r) => r.kpi.value },
         ],
         groupedListRows
       );
@@ -557,14 +522,14 @@ export function OverviewView({
     }
 
     const cols = [
-      { header: 'Scheme Name', accessor: (r: SchemeEntry & { filteredKpis: KpiItem[] }) => r.name },
-      { header: 'Sector', accessor: (r: SchemeEntry & { filteredKpis: KpiItem[] }) => r.sector },
-      { header: 'Ministry', accessor: (r: SchemeEntry & { filteredKpis: KpiItem[] }) => r.ministry },
-      { header: 'Department', accessor: (r: SchemeEntry & { filteredKpis: KpiItem[] }) => r.department },
-      { header: 'Granularity', accessor: (r: SchemeEntry & { filteredKpis: KpiItem[] }) => r.granularity },
-      { header: 'Periodicity', accessor: (r: SchemeEntry & { filteredKpis: KpiItem[] }) => r.periodicity },
-      { header: 'KPIs Count', accessor: (r: SchemeEntry & { filteredKpis: KpiItem[] }) => r.filteredKpis.length },
-      { header: 'DGQI Score', accessor: (r: SchemeEntry & { filteredKpis: KpiItem[] }) => r.dgqiSchemeScore },
+      { header: 'Scheme Name', accessor: (r) => r.name },
+      { header: 'Sector', accessor: (r) => r.sector },
+      { header: 'Ministry', accessor: (r) => r.ministry },
+      { header: 'Department', accessor: (r) => r.department },
+      { header: 'Granularity', accessor: (r) => r.granularity },
+      { header: 'Periodicity', accessor: (r) => r.periodicity },
+      { header: 'KPIs Count', accessor: (r) => r.filteredKpis.length },
+      { header: 'DGQI Score', accessor: (r) => r.dgqiSchemeScore },
     ];
     exportToExcel(
       'unified-report-overview',
@@ -580,7 +545,6 @@ export function OverviewView({
     );
   };
 
-  // Exact List View matching image_b8f0fa4d.png when banner is clicked
   if (listViewOpen) {
     return (
       <div className="px-2 sm:px-3 pb-4 space-y-2">

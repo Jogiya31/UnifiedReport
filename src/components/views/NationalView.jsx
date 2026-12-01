@@ -1,8 +1,6 @@
-import type { ChartData, ChartOptions } from 'chart.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { SCHEMES_DATA } from '../../data/unifiedReportData';
-import type { KpiItem, OverviewFilterState } from '../../types/unifiedReport';
 import {
   centerTextPlugin,
   formatExactValue,
@@ -12,19 +10,23 @@ import { exportToExcel } from '../../utils/exportUtils';
 import { ExportButtons } from '../ExportButtons';
 import { OverviewFilterStrip } from '../OverviewFilterStrip';
 
-interface NationalViewProps {
-  selectedSchemeId: string;
-  onSelectSchemeId: (id: string) => void;
-  filters: OverviewFilterState;
-  onUpdateFilters: (patch: Partial<OverviewFilterState>) => void;
-}
+const GENDER_COLORS = {
+  Male: '#5086a7',
+  Female: '#e28b3b',
+  Transgender: '#da5853',
+};
+
+const SOCIAL_COLORS = {
+  'SC Category': '#e28b3b',
+  'ST Category': '#5086a7',
+};
 
 export function NationalView({
   selectedSchemeId,
   onSelectSchemeId,
   filters,
   onUpdateFilters,
-}: NationalViewProps) {
+}) {
   const matchingSchemes = useMemo(() => {
     return SCHEMES_DATA.filter((s) => {
       if (filters.granularity !== 'All' && s.granularity !== filters.granularity)
@@ -76,7 +78,7 @@ export function NationalView({
     });
   }, [scheme, matchingSchemes.length, filters]);
 
-  const [selectedKpiId, setSelectedKpiId] = useState<string>('');
+  const [selectedKpiId, setSelectedKpiId] = useState('');
 
   useEffect(() => {
     const defaultKpi =
@@ -85,7 +87,7 @@ export function NationalView({
     setSelectedKpiId(defaultKpi?.id ?? '');
   }, [scheme.id, filteredKpis]);
 
-  const activeKpi: KpiItem | null = useMemo(() => {
+  const activeKpi = useMemo(() => {
     return (
       filteredKpis.find((k) => k.id === selectedKpiId) ??
       filteredKpis[0] ??
@@ -129,10 +131,7 @@ export function NationalView({
     [filteredKpis]
   );
 
-  const buildHorizBarOptions = (
-    items: KpiItem[],
-    kind: 'Numerical' | 'Currency' | 'Percent'
-  ): ChartOptions<'bar'> => ({
+  const buildHorizBarOptions = (items, kind) => ({
     indexAxis: 'y',
     responsive: true,
     maintainAspectRatio: false,
@@ -151,7 +150,7 @@ export function NationalView({
         offset: 4,
         color: '#111827',
         font: { size: 9, weight: 600 },
-        formatter: (val: number, ctx) => {
+        formatter: (val, ctx) => {
           const item = items[ctx.dataIndex];
           return formatIndianCompact(val, kind, item?.unit);
         },
@@ -186,12 +185,10 @@ export function NationalView({
     },
   });
 
-  // Gender Doughnuts
   const genderCompleted = useMemo(() => {
-    const items = filteredKpis.filter(
+    return filteredKpis.filter(
       (k) => k.isGender && (k.genderGroup === 'Completed Houses' || !k.genderGroup)
     );
-    return items;
   }, [filteredKpis]);
 
   const genderSanctioned = useMemo(() => {
@@ -204,11 +201,7 @@ export function NationalView({
     return filteredKpis.filter((k) => k.isSocial && k.socialTag);
   }, [filteredKpis]);
 
-  const buildDoughnutData = (
-    items: KpiItem[],
-    colorMap: Record<string, string>,
-    tagExtractor: (k: KpiItem) => string
-  ): ChartData<'doughnut'> => ({
+  const buildDoughnutData = (items, colorMap, tagExtractor) => ({
     labels: items.map(tagExtractor),
     datasets: [
       {
@@ -222,7 +215,7 @@ export function NationalView({
     ],
   });
 
-  const buildDoughnutOptions = (items: KpiItem[]): ChartOptions<'doughnut'> => {
+  const buildDoughnutOptions = (items) => {
     const total = items.reduce((a, b) => a + b.value, 0);
     return {
       responsive: true,
@@ -243,12 +236,11 @@ export function NationalView({
           offset: 4,
           color: '#111827',
           font: { size: 9, weight: 600 },
-          formatter: (val: number, ctx) => {
+          formatter: (val, ctx) => {
             const lbl = ctx.chart.data.labels?.[ctx.dataIndex] ?? '';
             return `${lbl}\n${formatIndianCompact(val, 'Numerical')}`;
           },
         },
-        // @ts-expect-error custom plugin option
         centerText: {
           line1: 'All',
           line2: formatIndianCompact(total, 'Numerical'),
@@ -257,29 +249,18 @@ export function NationalView({
     };
   };
 
-  const GENDER_COLORS: Record<string, string> = {
-    Male: '#5086a7',
-    Female: '#e28b3b',
-    Transgender: '#da5853',
-  };
-
-  const SOCIAL_COLORS: Record<string, string> = {
-    'SC Category': '#e28b3b',
-    'ST Category': '#5086a7',
-  };
-
   const handleExportExcel = () => {
     const cols = [
-      { header: 'KPI', accessor: (r: KpiItem) => r.name },
-      { header: 'KPI Category', accessor: (r: KpiItem) => r.kpiCategory },
-      { header: 'Data Time Range', accessor: (r: KpiItem) => r.dataTimeRange },
-      { header: 'Unit (National)', accessor: (r: KpiItem) => r.unit },
-      { header: 'KPI Value (National)', accessor: (r: KpiItem) => r.value },
-      { header: 'Frequency', accessor: (r: KpiItem) => r.frequency },
-      { header: 'Beneficiary KPI', accessor: (r: KpiItem) => (r.isBeneficiary ? 'Yes' : 'No') },
-      { header: 'Critical KPI', accessor: (r: KpiItem) => (r.isCritical ? 'Yes' : 'No') },
-      { header: 'Sectoral KPI', accessor: (r: KpiItem) => (r.isSectoral ? 'Yes' : 'No') },
-      { header: 'Target KPI', accessor: (r: KpiItem) => (r.isTarget ? 'Yes' : 'No') },
+      { header: 'KPI', accessor: (r) => r.name },
+      { header: 'KPI Category', accessor: (r) => r.kpiCategory },
+      { header: 'Data Time Range', accessor: (r) => r.dataTimeRange },
+      { header: 'Unit (National)', accessor: (r) => r.unit },
+      { header: 'KPI Value (National)', accessor: (r) => r.value },
+      { header: 'Frequency', accessor: (r) => r.frequency },
+      { header: 'Beneficiary KPI', accessor: (r) => (r.isBeneficiary ? 'Yes' : 'No') },
+      { header: 'Critical KPI', accessor: (r) => (r.isCritical ? 'Yes' : 'No') },
+      { header: 'Sectoral KPI', accessor: (r) => (r.isSectoral ? 'Yes' : 'No') },
+      { header: 'Target KPI', accessor: (r) => (r.isTarget ? 'Yes' : 'No') },
     ];
     exportToExcel(
       `unified-report-${scheme.id}`,
@@ -474,7 +455,6 @@ export function NationalView({
 
       {/* 2-Column Distribution Row: Gender & Social Category */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
-        {/* Gender wise Distribution of KPIs */}
         <div className="border border-slate-200 bg-[#f4f6f8] flex flex-col">
           <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-xs font-bold text-slate-900">
             Gender wise Distribution of KPIs
@@ -543,7 +523,6 @@ export function NationalView({
           </div>
         </div>
 
-        {/* Social Category wise Distribution of KPIs */}
         <div className="border border-slate-200 bg-[#f4f6f8] flex flex-col">
           <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-xs font-bold text-slate-900">
             Social Category wise Distribution of KPIs
@@ -588,7 +567,6 @@ export function NationalView({
 
       {/* Bottom 2-Column Row: Summary Table & Selected KPI Detail */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
-        {/* KPIs (All): Information Summary Table */}
         <div className="lg:col-span-7 border border-slate-200 bg-[#f4f6f8] flex flex-col">
           <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-xs font-bold text-slate-900">
             KPIs (All): Information Summary Table
@@ -639,7 +617,6 @@ export function NationalView({
           </div>
         </div>
 
-        {/* KPI (per Selection): Information in Detail */}
         <div className="lg:col-span-5 border border-slate-200 bg-[#f4f6f8] flex flex-col">
           <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-xs font-bold text-slate-900">
             KPI (per Selection): Information in Detail

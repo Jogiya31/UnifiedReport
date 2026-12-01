@@ -1,11 +1,4 @@
-import type { ReportTab } from '../types/unifiedReport';
-
-interface TabHeaderProps {
-  activeTab: ReportTab;
-  onSelectTab: (tab: ReportTab) => void;
-}
-
-const TABS: Array<{ id: ReportTab; label: string; disabled?: boolean }> = [
+const TABS = [
   { id: 'overview', label: 'Overview - National' },
   { id: 'national', label: 'National Level View' },
   { id: 'state', label: 'State Level View' },
@@ -13,8 +6,8 @@ const TABS: Array<{ id: ReportTab; label: string; disabled?: boolean }> = [
   { id: 'other', label: 'Other', disabled: true },
 ];
 
-export function TabHeader({ activeTab, onSelectTab }: TabHeaderProps) {
-  const getActiveClasses = (id: ReportTab) => {
+export function TabHeader({ activeTab, onSelectTab }) {
+  const getActiveClasses = (id) => {
     if (id === 'state') {
       return 'bg-[#4c7d36] text-white shadow-xs';
     }
