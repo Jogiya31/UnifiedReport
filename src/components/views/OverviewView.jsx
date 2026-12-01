@@ -1,57 +1,57 @@
-import { useMemo, useState } from 'react';
-import { Bar, Doughnut } from 'react-chartjs-2';
-import { SCHEMES_DATA } from '../../data/unifiedReportData';
-import { centerTextPlugin, formatExactValue } from '../../utils/chartSetup';
-import { exportToCSV, exportToExcel } from '../../utils/exportUtils';
-import { ExportButtons } from '../ExportButtons';
-import { OverviewFilterStrip } from '../OverviewFilterStrip';
+import { useMemo, useState } from "react";
+import { Bar, Doughnut } from "react-chartjs-2";
+import { SCHEMES_DATA } from "../../data/unifiedReportData";
+import { centerTextPlugin, formatExactValue } from "../../utils/chartSetup";
+import { exportToCSV, exportToExcel } from "../../utils/exportUtils";
+import { ExportButtons } from "../ExportButtons";
+import { OverviewFilterStrip } from "../OverviewFilterStrip";
 
 const SECTOR_PALETTE = {
-  'Foreign & Security': '#b0988a',
-  'Finance & Economy': '#a6cee3',
-  'Infrastructure & Resources': '#fdcda0',
-  'Social & Welfare': '#d9b8d4',
-  'Technology & Governance': '#8cb3c9',
-  'Agriculture & Rural': '#b2df8a',
+  "Foreign & Security": "#b0988a",
+  "Finance & Economy": "#a6cee3",
+  "Infrastructure & Resources": "#fdcda0",
+  "Social & Welfare": "#d9b8d4",
+  "Technology & Governance": "#8cb3c9",
+  "Agriculture & Rural": "#b2df8a",
 };
 
 const DEPT_PALETTE = [
-  '#a6cee3',
-  '#b2df8a',
-  '#fdcda0',
-  '#b0988a',
-  '#e7969c',
-  '#8cb3c9',
-  '#fdbf6f',
-  '#cab2d6',
-  '#a1d99b',
-  '#9ecae1',
-  '#f4cae4',
+  "#a6cee3",
+  "#b2df8a",
+  "#fdcda0",
+  "#b0988a",
+  "#e7969c",
+  "#8cb3c9",
+  "#fdbf6f",
+  "#cab2d6",
+  "#a1d99b",
+  "#9ecae1",
+  "#f4cae4",
 ];
 
 const PERIODICITY_COLORS = {
-  Monthly: '#849eb8',
-  Quarterly: '#dc807b',
-  Yearly: '#97c188',
-  Daily: '#e7c677',
-  'Half Yearly': '#e29d5e',
-  Weekly: '#b497bd',
+  Monthly: "#849eb8",
+  Quarterly: "#dc807b",
+  Yearly: "#97c188",
+  Daily: "#e7c677",
+  "Half Yearly": "#e29d5e",
+  Weekly: "#b497bd",
 };
 
 function filterKpisForScheme(kpis, filters) {
   return kpis.filter((k) => {
-    if (filters.beneficiaryKpi === 'Beneficiary KPIs' && !k.isBeneficiary)
+    if (filters.beneficiaryKpi === "Beneficiary KPIs" && !k.isBeneficiary)
       return false;
-    if (filters.beneficiaryKpi === 'Non-Beneficiary KPIs' && k.isBeneficiary)
+    if (filters.beneficiaryKpi === "Non-Beneficiary KPIs" && k.isBeneficiary)
       return false;
-    if (filters.criticalKpi === 'Critical KPIs' && !k.isCritical) return false;
-    if (filters.criticalKpi === 'Non-Critical KPIs' && k.isCritical)
+    if (filters.criticalKpi === "Critical KPIs" && !k.isCritical) return false;
+    if (filters.criticalKpi === "Non-Critical KPIs" && k.isCritical)
       return false;
-    if (filters.sectoralKpi === 'Sectoral KPIs' && !k.isSectoral) return false;
-    if (filters.sectoralKpi === 'Non-Sectoral KPIs' && k.isSectoral)
+    if (filters.sectoralKpi === "Sectoral KPIs" && !k.isSectoral) return false;
+    if (filters.sectoralKpi === "Non-Sectoral KPIs" && k.isSectoral)
       return false;
-    if (filters.targetKpi === 'Target KPIs' && !k.isTarget) return false;
-    if (filters.targetKpi === 'Non-Target KPIs' && k.isTarget) return false;
+    if (filters.targetKpi === "Target KPIs" && !k.isTarget) return false;
+    if (filters.targetKpi === "Non-Target KPIs" && k.isTarget) return false;
     return true;
   });
 }
@@ -68,12 +68,19 @@ export function OverviewView({
       ...sch,
       filteredKpis: filterKpisForScheme(sch.kpis, filters),
     })).filter((sch) => {
-      if (filters.periodicity !== 'All' && sch.periodicity !== filters.periodicity)
+      if (
+        filters.periodicity !== "All" &&
+        sch.periodicity !== filters.periodicity
+      )
         return false;
-      if (filters.granularity !== 'All' && sch.granularity !== filters.granularity)
+      if (
+        filters.granularity !== "All" &&
+        sch.granularity !== filters.granularity
+      )
         return false;
-      if (filters.sector !== 'All' && sch.sector !== filters.sector) return false;
-      if (filters.department !== 'All' && sch.department !== filters.department)
+      if (filters.sector !== "All" && sch.sector !== filters.sector)
+        return false;
+      if (filters.department !== "All" && sch.department !== filters.department)
         return false;
       return sch.filteredKpis.length > 0;
     });
@@ -93,7 +100,7 @@ export function OverviewView({
     const flat = [];
     for (const sch of sortedSchemes) {
       const sortedKpis = [...sch.filteredKpis].sort((a, b) =>
-        a.name.localeCompare(b.name)
+        a.name.localeCompare(b.name),
       );
       for (const kpi of sortedKpis) {
         flat.push({
@@ -121,7 +128,8 @@ export function OverviewView({
       let j = i;
       while (j < sEnd) {
         let dEnd = j + 1;
-        while (dEnd < sEnd && flat[dEnd].department === flat[j].department) dEnd++;
+        while (dEnd < sEnd && flat[dEnd].department === flat[j].department)
+          dEnd++;
         flat[j].deptSpan = dEnd - j;
 
         let g = j;
@@ -134,7 +142,8 @@ export function OverviewView({
           let k = g;
           while (k < gEnd) {
             let kEnd = k + 1;
-            while (kEnd < gEnd && flat[kEnd].schemeId === flat[k].schemeId) kEnd++;
+            while (kEnd < gEnd && flat[kEnd].schemeId === flat[k].schemeId)
+              kEnd++;
             flat[k].schemeSpan = kEnd - k;
             k = kEnd;
           }
@@ -157,7 +166,9 @@ export function OverviewView({
     const totalKpis = allFilteredKpis.length;
     const criticalCount = allFilteredKpis.filter((k) => k.isCritical).length;
     const sectoralCount = allFilteredKpis.filter((k) => k.isSectoral).length;
-    const beneficiaryCount = allFilteredKpis.filter((k) => k.isBeneficiary).length;
+    const beneficiaryCount = allFilteredKpis.filter(
+      (k) => k.isBeneficiary,
+    ).length;
     const targetCount = allFilteredKpis.filter((k) => k.isTarget).length;
     const genderCount = allFilteredKpis.filter((k) => k.isGender).length;
     const socialCount = allFilteredKpis.filter((k) => k.isSocial).length;
@@ -187,15 +198,15 @@ export function OverviewView({
 
   const sectorChartData = {
     labels: sectorStats.map(([sec]) => {
-      const parts = sec.split(' & ');
+      const parts = sec.split(" & ");
       return parts.length === 2 ? [`${parts[0]} &`, parts[1]] : sec;
     }),
     datasets: [
       {
-        label: 'Schemes',
+        label: "Schemes",
         data: sectorStats.map(([, c]) => c),
         backgroundColor: sectorStats.map(
-          ([sec]) => SECTOR_PALETTE[sec] ?? '#8cb3c9'
+          ([sec]) => SECTOR_PALETTE[sec] ?? "#8cb3c9",
         ),
         borderRadius: 1,
         barPercentage: 0.45,
@@ -212,8 +223,8 @@ export function OverviewView({
         const clickedSector = sectorStats[idx]?.[0];
         if (clickedSector) {
           onUpdateFilters({
-            sector: filters.sector === clickedSector ? 'All' : clickedSector,
-            department: 'All',
+            sector: filters.sector === clickedSector ? "All" : clickedSector,
+            department: "All",
           });
         }
       }
@@ -221,15 +232,15 @@ export function OverviewView({
     plugins: {
       legend: { display: false },
       datalabels: {
-        anchor: 'end',
-        align: 'top',
+        anchor: "end",
+        align: "top",
         offset: 2,
-        color: '#111827',
+        color: "#111827",
         font: { size: 10, weight: 600 },
       },
       tooltip: {
         callbacks: {
-          title: (items) => sectorStats[items[0]?.dataIndex ?? 0]?.[0] ?? '',
+          title: (items) => sectorStats[items[0]?.dataIndex ?? 0]?.[0] ?? "",
           label: (ctx) => `Schemes: ${ctx.parsed.y}`,
         },
       },
@@ -237,8 +248,8 @@ export function OverviewView({
     scales: {
       x: {
         grid: { display: false },
-        border: { color: '#cbd5e1' },
-        ticks: { color: '#1f2937', font: { size: 9 } },
+        border: { color: "#cbd5e1" },
+        ticks: { color: "#1f2937", font: { size: 9 } },
       },
       y: {
         display: false,
@@ -261,10 +272,10 @@ export function OverviewView({
     labels: deptStats.map(([d]) => d),
     datasets: [
       {
-        label: 'Schemes',
+        label: "Schemes",
         data: deptStats.map(([, c]) => c),
         backgroundColor: deptStats.map(
-          (_, i) => DEPT_PALETTE[i % DEPT_PALETTE.length]
+          (_, i) => DEPT_PALETTE[i % DEPT_PALETTE.length],
         ),
         barThickness: 12,
       },
@@ -272,7 +283,7 @@ export function OverviewView({
   };
 
   const deptChartOptions = {
-    indexAxis: 'y',
+    indexAxis: "y",
     responsive: true,
     maintainAspectRatio: false,
     onClick: (_evt, elements) => {
@@ -281,7 +292,8 @@ export function OverviewView({
         const clickedDept = deptStats[idx]?.[0];
         if (clickedDept) {
           onUpdateFilters({
-            department: filters.department === clickedDept ? 'All' : clickedDept,
+            department:
+              filters.department === clickedDept ? "All" : clickedDept,
           });
         }
       }
@@ -290,10 +302,10 @@ export function OverviewView({
     plugins: {
       legend: { display: false },
       datalabels: {
-        anchor: 'end',
-        align: 'right',
+        anchor: "end",
+        align: "right",
         offset: 4,
-        color: '#111827',
+        color: "#111827",
         font: { size: 9.5, weight: 600 },
       },
     },
@@ -306,7 +318,7 @@ export function OverviewView({
       y: {
         grid: { display: false },
         border: { display: false },
-        ticks: { color: '#1f2937', font: { size: 9.5 } },
+        ticks: { color: "#1f2937", font: { size: 9.5 } },
       },
     },
   };
@@ -325,8 +337,8 @@ export function OverviewView({
     datasets: [
       {
         data: granularityStats.map(([, c]) => c),
-        backgroundColor: ['#f5b864', '#6baed6', '#74c476'],
-        borderColor: '#ffffff',
+        backgroundColor: ["#f5b864", "#6baed6", "#74c476"],
+        borderColor: "#ffffff",
         borderWidth: 2,
       },
     ],
@@ -335,13 +347,13 @@ export function OverviewView({
   const granularityOptions = {
     responsive: true,
     maintainAspectRatio: false,
-    cutout: '64%',
+    cutout: "64%",
     onClick: (_evt, elements) => {
       if (elements.length > 0) {
         const g = granularityStats[elements[0].index]?.[0];
         if (g) {
           onUpdateFilters({
-            granularity: filters.granularity === g ? 'All' : g,
+            granularity: filters.granularity === g ? "All" : g,
           });
         }
       }
@@ -350,13 +362,13 @@ export function OverviewView({
     plugins: {
       legend: { display: false },
       datalabels: {
-        anchor: 'end',
-        align: 'end',
+        anchor: "end",
+        align: "end",
         offset: 6,
-        color: '#111827',
+        color: "#111827",
         font: { size: 9.5, weight: 600 },
         formatter: (val, ctx) => {
-          const label = ctx.chart.data.labels?.[ctx.dataIndex] ?? '';
+          const label = ctx.chart.data.labels?.[ctx.dataIndex] ?? "";
           return `${label}\n${val}`;
         },
       },
@@ -364,7 +376,7 @@ export function OverviewView({
         line1:
           granularityStats.length === 1
             ? granularityStats[0][0]
-            : 'Total Schemes',
+            : "Total Schemes",
         line2: String(summary.schemesCount),
       },
     },
@@ -385,9 +397,9 @@ export function OverviewView({
       {
         data: periodicityStats.map(([, c]) => c),
         backgroundColor: periodicityStats.map(
-          ([p]) => PERIODICITY_COLORS[p] ?? '#849eb8'
+          ([p]) => PERIODICITY_COLORS[p] ?? "#849eb8",
         ),
-        borderColor: '#ffffff',
+        borderColor: "#ffffff",
         borderWidth: 2,
       },
     ],
@@ -396,13 +408,13 @@ export function OverviewView({
   const periodicityOptions = {
     responsive: true,
     maintainAspectRatio: false,
-    cutout: '62%',
+    cutout: "62%",
     onClick: (_evt, elements) => {
       if (elements.length > 0) {
         const p = periodicityStats[elements[0].index]?.[0];
         if (p) {
           onUpdateFilters({
-            periodicity: filters.periodicity === p ? 'All' : p,
+            periodicity: filters.periodicity === p ? "All" : p,
           });
         }
       }
@@ -411,18 +423,18 @@ export function OverviewView({
     plugins: {
       legend: { display: false },
       datalabels: {
-        anchor: 'end',
-        align: 'end',
+        anchor: "end",
+        align: "end",
         offset: 5,
-        color: '#111827',
+        color: "#111827",
         font: { size: 9.5, weight: 600 },
         formatter: (val, ctx) => {
-          const label = ctx.chart.data.labels?.[ctx.dataIndex] ?? '';
+          const label = ctx.chart.data.labels?.[ctx.dataIndex] ?? "";
           return `${label}\n${val}`;
         },
       },
       centerText: {
-        line1: 'Total Schemes',
+        line1: "Total Schemes",
         line2: String(summary.schemesCount),
       },
     },
@@ -431,7 +443,7 @@ export function OverviewView({
   // 5. Scheme-wise KPIs count
   const schemeKpiSorted = useMemo(() => {
     return [...filteredSchemes].sort(
-      (a, b) => b.filteredKpis.length - a.filteredKpis.length
+      (a, b) => b.filteredKpis.length - a.filteredKpis.length,
     );
   }, [filteredSchemes]);
 
@@ -439,10 +451,11 @@ export function OverviewView({
     labels: schemeKpiSorted.map((s) => s.name),
     datasets: [
       {
-        label: 'KPIs Count',
+        label: "KPIs Count",
         data: schemeKpiSorted.map((s) => s.filteredKpis.length),
         backgroundColor: schemeKpiSorted.map(
-          (s, i) => SECTOR_PALETTE[s.sector] ?? DEPT_PALETTE[i % DEPT_PALETTE.length]
+          (s, i) =>
+            SECTOR_PALETTE[s.sector] ?? DEPT_PALETTE[i % DEPT_PALETTE.length],
         ),
         barPercentage: 0.58,
       },
@@ -462,25 +475,25 @@ export function OverviewView({
     plugins: {
       legend: { display: false },
       datalabels: {
-        anchor: 'end',
-        align: 'top',
+        anchor: "end",
+        align: "top",
         offset: 2,
-        color: '#111827',
+        color: "#111827",
         font: { size: 9, weight: 600 },
         rotation: -90,
       },
       tooltip: {
         callbacks: {
-          afterLabel: () => 'Click bar to open in National View',
+          afterLabel: () => "Click bar to open in National View",
         },
       },
     },
     scales: {
       x: {
         grid: { display: false },
-        border: { color: '#cbd5e1' },
+        border: { color: "#cbd5e1" },
         ticks: {
-          color: '#1f2937',
+          color: "#1f2937",
           font: { size: 8.5 },
           maxRotation: 90,
           minRotation: 90,
@@ -491,7 +504,8 @@ export function OverviewView({
         display: false,
         beginAtZero: true,
         suggestedMax:
-          Math.max(10, ...schemeKpiSorted.map((s) => s.filteredKpis.length)) + 5,
+          Math.max(10, ...schemeKpiSorted.map((s) => s.filteredKpis.length)) +
+          5,
       },
     },
   };
@@ -499,56 +513,56 @@ export function OverviewView({
   const handleExportOverviewExcel = () => {
     if (listViewOpen) {
       exportToExcel(
-        'unified-report-schemes-kpis-list',
-        'UNIFIED REPORT - Sector, Ministry & KPI List',
+        "unified-report-schemes-kpis-list",
+        "UNIFIED REPORT - Sector, Ministry & KPI List",
         [
-          ['Granularity', filters.granularity],
-          ['Schemes', String(summary.schemesCount)],
-          ['KPIs', String(groupedListRows.length)],
+          ["Granularity", filters.granularity],
+          ["Schemes", String(summary.schemesCount)],
+          ["KPIs", String(groupedListRows.length)],
         ],
         [
-          { header: 'Sector Name', accessor: (r) => r.sector },
-          { header: 'Department Name', accessor: (r) => r.department },
-          { header: 'Scheme Granularity', accessor: (r) => r.granularity },
-          { header: 'Scheme Name', accessor: (r) => r.schemeName },
-          { header: 'Data Time Range', accessor: (r) => r.dataTimeRange },
-          { header: 'KPI', accessor: (r) => r.kpi.name },
-          { header: 'Unit (National)', accessor: (r) => r.kpi.unit },
-          { header: 'KPI Value (National)', accessor: (r) => r.kpi.value },
+          { header: "Sector Name", accessor: (r) => r.sector },
+          { header: "Department Name", accessor: (r) => r.department },
+          { header: "Scheme Granularity", accessor: (r) => r.granularity },
+          { header: "Scheme Name", accessor: (r) => r.schemeName },
+          { header: "Data Time Range", accessor: (r) => r.dataTimeRange },
+          { header: "KPI", accessor: (r) => r.kpi.name },
+          { header: "Unit (National)", accessor: (r) => r.kpi.unit },
+          { header: "KPI Value (National)", accessor: (r) => r.kpi.value },
         ],
-        groupedListRows
+        groupedListRows,
       );
       return;
     }
 
     const cols = [
-      { header: 'Scheme Name', accessor: (r) => r.name },
-      { header: 'Sector', accessor: (r) => r.sector },
-      { header: 'Ministry', accessor: (r) => r.ministry },
-      { header: 'Department', accessor: (r) => r.department },
-      { header: 'Granularity', accessor: (r) => r.granularity },
-      { header: 'Periodicity', accessor: (r) => r.periodicity },
-      { header: 'KPIs Count', accessor: (r) => r.filteredKpis.length },
-      { header: 'DGQI Score', accessor: (r) => r.dgqiSchemeScore },
+      { header: "Scheme Name", accessor: (r) => r.name },
+      { header: "Sector", accessor: (r) => r.sector },
+      { header: "Ministry", accessor: (r) => r.ministry },
+      { header: "Department", accessor: (r) => r.department },
+      { header: "Granularity", accessor: (r) => r.granularity },
+      { header: "Periodicity", accessor: (r) => r.periodicity },
+      { header: "KPIs Count", accessor: (r) => r.filteredKpis.length },
+      { header: "DGQI Score", accessor: (r) => r.dgqiSchemeScore },
     ];
     exportToExcel(
-      'unified-report-overview',
-      'UNIFIED REPORT All KPI - Overview',
+      "unified-report-overview",
+      "UNIFIED REPORT All KPI - Overview",
       [
-        ['Schemes', String(summary.schemesCount)],
-        ['Ministries & Depts', String(summary.deptCount)],
-        ['Sectors', String(summary.sectorCount)],
-        ['Total KPIs', String(summary.totalKpis)],
+        ["Schemes", String(summary.schemesCount)],
+        ["Ministries & Depts", String(summary.deptCount)],
+        ["Sectors", String(summary.sectorCount)],
+        ["Total KPIs", String(summary.totalKpis)],
       ],
       cols,
-      schemeKpiSorted
+      schemeKpiSorted,
     );
   };
 
   if (listViewOpen) {
     return (
       <div className="px-2 sm:px-3 pb-4 space-y-2">
-        <div className="border-t border-slate-700 pt-2 flex items-center gap-2">
+        <div className="border-t border-dashed border-slate-700 pt-2 flex items-center gap-2">
           <div className="flex-1 flex justify-center">
             <button
               type="button"
@@ -558,50 +572,32 @@ export function OverviewView({
               Click here to collapse the list
             </button>
           </div>
-          <div className="flex items-center gap-1.5 no-print">
-            <button
-              type="button"
-              onClick={() =>
-                exportToCSV(
-                  'unified-report-schemes-kpis-list',
-                  [
-                    { header: 'Sector Name', accessor: (r) => r.sector },
-                    { header: 'Department Name', accessor: (r) => r.department },
-                    { header: 'Scheme Granularity', accessor: (r) => r.granularity },
-                    { header: 'Scheme Name', accessor: (r) => r.schemeName },
-                    { header: 'Data Time Range', accessor: (r) => r.dataTimeRange },
-                    { header: 'KPI', accessor: (r) => r.kpi.name },
-                    { header: 'Unit (National)', accessor: (r) => r.kpi.unit },
-                    { header: 'KPI Value (National)', accessor: (r) => r.kpi.value },
-                  ],
-                  groupedListRows
-                )
-              }
-              className="h-7 px-2 text-[11px] font-medium border border-slate-300 bg-white hover:bg-slate-50 cursor-pointer"
-            >
-              CSV
-            </button>
-            <ExportButtons
-              onExportExcel={handleExportOverviewExcel}
-              onExportPDF={() => window.print()}
-            />
-          </div>
         </div>
-
-        <OverviewFilterStrip filters={filters} onUpdateFilters={onUpdateFilters} />
 
         {/* Exact Grouped 8-Column Hierarchical List Table */}
         <div className="border border-slate-300 bg-white overflow-x-auto max-h-[78vh] overflow-y-auto custom-scrollbar">
           <table className="w-full border-collapse text-[11px] text-slate-900">
             <thead className="sticky top-0 z-10 bg-[#dce8ee] border-b border-slate-300">
               <tr className="text-center font-bold text-slate-800">
-                <th className="py-2 px-2.5 border-r border-slate-300">Sector Name</th>
-                <th className="py-2 px-2.5 border-r border-slate-300">Department Name</th>
-                <th className="py-2 px-2.5 border-r border-slate-300">Scheme Granularity</th>
-                <th className="py-2 px-2.5 border-r border-slate-300">Scheme Name</th>
-                <th className="py-2 px-2.5 border-r border-slate-300">Data Time Range</th>
+                <th className="py-2 px-2.5 border-r border-slate-300">
+                  Sector Name
+                </th>
+                <th className="py-2 px-2.5 border-r border-slate-300">
+                  Department Name
+                </th>
+                <th className="py-2 px-2.5 border-r border-slate-300">
+                  Scheme Granularity
+                </th>
+                <th className="py-2 px-2.5 border-r border-slate-300">
+                  Scheme Name
+                </th>
+                <th className="py-2 px-2.5 border-r border-slate-300">
+                  Data Time Range
+                </th>
                 <th className="py-2 px-2.5 border-r border-slate-300">KPI</th>
-                <th className="py-2 px-2.5 border-r border-slate-300">Unit (National)</th>
+                <th className="py-2 px-2.5 border-r border-slate-300">
+                  Unit (National)
+                </th>
                 <th className="py-2 px-2.5 text-right">KPI Value (National)</th>
               </tr>
             </thead>
@@ -681,22 +677,24 @@ export function OverviewView({
   return (
     <div className="space-y-2.5 px-2 sm:px-3 pb-4">
       {/* Teal clickable bar + Export icons */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setListViewOpen(true)}
-          className="flex-1 bg-[#3e7894] hover:bg-[#356982] text-white text-xs font-semibold py-1.5 px-3 text-center transition-colors cursor-pointer"
-        >
-          Click to view Sector-wise, Ministry/Department-wise and list of Schemes and KPIs
-        </button>
-        <ExportButtons
-          onExportExcel={handleExportOverviewExcel}
-          onExportPDF={() => window.print()}
-        />
+      <div className="border-t border-dashed border-slate-700 pt-2 flex items-center gap-2">
+        <div className="flex-1 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setListViewOpen(true)}
+            className="w-full max-w-[660px] bg-[#3e7894] hover:bg-[#356982] text-white text-xs font-semibold py-1.5 px-3 text-center transition-colors cursor-pointer"
+          >
+            Click to view Sector-wise, Ministry/Department-wise and list of
+            Schemes and KPIs
+          </button>
+        </div>
       </div>
 
       {/* 8-Column Filter Strip */}
-      <OverviewFilterStrip filters={filters} onUpdateFilters={onUpdateFilters} />
+      <OverviewFilterStrip
+        filters={filters}
+        onUpdateFilters={onUpdateFilters}
+      />
 
       {/* KPI Tiles Row */}
       <div className="grid grid-cols-2 md:grid-cols-12 gap-1.5">
@@ -730,7 +728,7 @@ export function OverviewView({
               #Critical KPIs | #Sectoral KPIs | #Beneficiary KPIs | #Target KPIs
             </div>
             <div className="text-xs font-bold text-slate-900 tabular-nums mt-0.5">
-              {summary.criticalCount} | {summary.sectoralCount} |{' '}
+              {summary.criticalCount} | {summary.sectoralCount} |{" "}
               {summary.beneficiaryCount} | {summary.targetCount}
             </div>
           </div>
@@ -804,7 +802,12 @@ export function OverviewView({
           Scheme-wise KPIs count
         </div>
         <div className="p-3 h-[270px] overflow-x-auto custom-scrollbar">
-          <div style={{ minWidth: Math.max(720, schemeKpiSorted.length * 32), height: '100%' }}>
+          <div
+            style={{
+              minWidth: Math.max(720, schemeKpiSorted.length * 32),
+              height: "100%",
+            }}
+          >
             <Bar data={schemeKpiChartData} options={schemeKpiOptions} />
           </div>
         </div>

@@ -48,7 +48,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white py-2 px-1 sm:px-3">
-      <div className="max-w-[1260px] mx-auto border border-slate-500 bg-white print-container">
+      <div className="max-w-[1440px] mx-auto border border-slate-500 bg-white print-container">
         <TabHeader activeTab={activeTab} onSelectTab={handleSelectTab} />
 
         <main>
