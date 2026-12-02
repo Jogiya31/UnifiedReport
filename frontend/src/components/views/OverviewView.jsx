@@ -36,6 +36,25 @@ const PERIODICITY_COLORS = {
   Weekly: "#b497bd",
 };
 
+function splitDepartmentLabel(label) {
+  const words = label.trim().split(/\s+/);
+  if (words.length < 2) return label;
+
+  let splitAt = 1;
+  let smallestDifference = Infinity;
+  for (let index = 1; index < words.length; index += 1) {
+    const firstLine = words.slice(0, index).join(" ");
+    const secondLine = words.slice(index).join(" ");
+    const difference = Math.abs(firstLine.length - secondLine.length);
+    if (difference < smallestDifference) {
+      splitAt = index;
+      smallestDifference = difference;
+    }
+  }
+
+  return [words.slice(0, splitAt).join(" "), words.slice(splitAt).join(" ")];
+}
+
 function filterKpisForScheme(kpis, filters) {
   return kpis.filter((k) => {
     if (filters.beneficiaryKpi === "Beneficiary KPIs" && !k.isBeneficiary)
@@ -274,7 +293,7 @@ export function OverviewView({
   }, [filteredSchemes]);
 
   const deptChartData = {
-    labels: deptStats.map(([d]) => d),
+    labels: deptStats.map(([department]) => department),
     datasets: [
       {
         label: "Schemes",
@@ -323,7 +342,13 @@ export function OverviewView({
       y: {
         grid: { display: false },
         border: { display: false },
-        ticks: { color: "#1f2937", font: { size: 9.5 } },
+        ticks: {
+          autoSkip: false,
+          color: "#1f2937",
+          font: { size: 9.5 },
+          callback: (_value, index) =>
+            splitDepartmentLabel(deptStats[index]?.[0] ?? ""),
+        },
       },
     },
   };
@@ -413,7 +438,7 @@ export function OverviewView({
   const periodicityOptions = {
     responsive: true,
     maintainAspectRatio: false,
-    cutout: "62%",
+    cutout: "64%",
     onClick: (_evt, elements) => {
       if (elements.length > 0) {
         const p = periodicityStats[elements[0].index]?.[0];
@@ -484,7 +509,7 @@ export function OverviewView({
         align: "top",
         offset: 2,
         color: "#111827",
-        font: { size: 9, weight: 600 },
+        font: { size: 9.5, weight: 600 },
         rotation: -90,
       },
       tooltip: {
@@ -499,7 +524,9 @@ export function OverviewView({
         border: { color: "#cbd5e1" },
         ticks: {
           color: "#1f2937",
-          font: { size: 8.5 },
+          font: { size: 9 },
+          callback: (_value, index) =>
+            splitDepartmentLabel(schemeKpiSorted[index]?.name ?? ""),
           maxRotation: 90,
           minRotation: 90,
           autoSkip: false,
@@ -635,7 +662,7 @@ export function OverviewView({
     <div className="space-y-2.5 px-2 sm:px-3 pb-4">
       {/* Teal clickable bar + Export icons */}
       <div className="border-t border-dashed border-slate-700 pt-2 flex items-center gap-2">
-        <div className="flex-1 flex justify-center">
+        <div className="flex-1 flex justify-center py-3">
           <button
             type="button"
             onClick={() => setListViewOpen(true)}
@@ -656,45 +683,45 @@ export function OverviewView({
 
       {/* KPI Tiles Row */}
       <div className="grid grid-cols-2 md:grid-cols-12 gap-1.5">
-        <div className="md:col-span-2 bg-[#f4f6f8] py-4 px-2 text-center flex flex-col justify-center">
-          <div className="text-[11px] text-slate-600">#Schemes</div>
-          <div className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+        <div className="md:col-span-2 bg-[#F4F9FB] py-4 px-2 text-center flex flex-col justify-center">
+          <div className="text-[14px] font-bold text-slate-600">#Schemes</div>
+          <div className="text-s font-bold text-slate-900 tabular-nums mt-0.5">
             {summary.schemesCount}
           </div>
         </div>
-        <div className="md:col-span-2 bg-[#f4f6f8] py-4 px-2 text-center flex flex-col justify-center">
-          <div className="text-[11px] text-slate-600">#Min. & Dept</div>
-          <div className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+        <div className="md:col-span-2 bg-[#F4F9FB] py-4 px-2 text-center flex flex-col justify-center">
+          <div className="text-[14px] font-bold text-slate-600">#Min. & Dept</div>
+          <div className="text-s font-bold text-slate-900 tabular-nums mt-0.5">
             {summary.deptCount}
           </div>
         </div>
-        <div className="md:col-span-2 bg-[#f4f6f8] py-4 px-2 text-center flex flex-col justify-center">
-          <div className="text-[11px] text-slate-600">#Sectors</div>
-          <div className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+        <div className="md:col-span-2 bg-[#F4F9FB] py-4 px-2 text-center flex flex-col justify-center">
+          <div className="text-[14px] font-bold text-slate-600">#Sectors</div>
+          <div className="text-s font-bold text-slate-900 tabular-nums mt-0.5">
             {summary.sectorCount}
           </div>
         </div>
-        <div className="md:col-span-2 bg-[#f4f6f8] py-4 px-2 text-center flex flex-col justify-center">
-          <div className="text-[11px] text-slate-600">#KPIs</div>
-          <div className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+        <div className="md:col-span-2 bg-[#F4F9FB] py-4 px-2 text-center flex flex-col justify-center">
+          <div className="text-[14px] font-bold text-slate-600">#KPIs</div>
+          <div className="text-s font-bold text-slate-900 tabular-nums mt-0.5">
             {summary.totalKpis}
           </div>
         </div>
         <div className="col-span-2 md:col-span-4 flex flex-col gap-1.5">
-          <div className="flex-1 bg-[#f4f6f8] py-2 px-3 text-center flex flex-col justify-center">
-            <div className="text-[10px] text-slate-600">
+          <div className="flex-1 bg-[#F4F9FB] py-2 px-3 text-center flex flex-col justify-center">
+            <div className="text-[12px] font-bold text-slate-600">
               #Critical KPIs | #Sectoral KPIs | #Beneficiary KPIs | #Target KPIs
             </div>
-            <div className="text-xs font-bold text-slate-900 tabular-nums mt-0.5">
+            <div className="text-s font-bold text-slate-900 tabular-nums mt-0.5">
               {summary.criticalCount} | {summary.sectoralCount} |{" "}
               {summary.beneficiaryCount} | {summary.targetCount}
             </div>
           </div>
-          <div className="flex-1 bg-[#f4f6f8] py-2 px-3 text-center flex flex-col justify-center">
-            <div className="text-[10px] text-slate-600">
+          <div className="flex-1 bg-[#F4F9FB] py-2 px-3 text-center flex flex-col justify-center">
+            <div className="text-[12px] font-bold text-slate-600">
               #Gender Classification KPIs | #Social Classification KPIs
             </div>
-            <div className="text-xs font-bold text-slate-900 tabular-nums mt-0.5">
+            <div className="text-s font-bold text-slate-900 tabular-nums mt-0.5">
               {summary.genderCount} | {summary.socialCount}
             </div>
           </div>
@@ -703,31 +730,31 @@ export function OverviewView({
 
       {/* 2x2 Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
-        <div className="border border-slate-200 bg-[#f4f6f8] flex flex-col">
-          <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-xs font-bold text-slate-900">
+        <div className="border border-slate-200 bg-[#F4F9FB] flex flex-col">
+          <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-s font-bold text-slate-900">
             Sector-wise Scheme count
           </div>
-          <div className="p-3 h-[265px]">
+          <div className="p-2 h-[312px]">
             <Bar data={sectorChartData} options={sectorChartOptions} />
           </div>
         </div>
 
-        <div className="border border-slate-200 bg-[#f4f6f8] flex flex-col">
-          <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-xs font-bold text-slate-900">
+        <div className="border border-slate-200 bg-[#F4F9FB] flex flex-col">
+          <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-s font-bold text-slate-900">
             Department-wise Scheme count
           </div>
-          <div className="p-2.5 h-[265px] overflow-y-auto custom-scrollbar">
-            <div style={{ height: Math.max(240, deptStats.length * 24) }}>
+          <div className="p-2.5 h-[312px] overflow-y-auto custom-scrollbar">
+            <div style={{ height: Math.max(240, deptStats.length * 34) }}>
               <Bar data={deptChartData} options={deptChartOptions} />
             </div>
           </div>
         </div>
 
-        <div className="border border-slate-200 bg-[#f4f6f8] flex flex-col">
-          <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-xs font-bold text-slate-900">
+        <div className="border border-slate-200 bg-[#F4F9FB] flex flex-col">
+          <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-s font-bold text-slate-900">
             Scheme Granularity-wise Scheme count
           </div>
-          <div className="p-3 h-[250px] flex items-center justify-center">
+          <div className="p-3 h-[312px] flex items-center justify-center">
             <div className="w-full max-w-[300px] h-full">
               <Doughnut
                 data={granularityChartData}
@@ -738,11 +765,11 @@ export function OverviewView({
           </div>
         </div>
 
-        <div className="border border-slate-200 bg-[#f4f6f8] flex flex-col">
-          <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-xs font-bold text-slate-900">
+        <div className="border border-slate-200 bg-[#F4F9FB] flex flex-col">
+          <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-s font-bold text-slate-900">
             Periodicity-wise Scheme count
           </div>
-          <div className="p-3 h-[250px] flex items-center justify-center">
+          <div className="p-3 h-[312px] flex items-center justify-center">
             <div className="w-full max-w-[320px] h-full">
               <Doughnut
                 data={periodicityChartData}
@@ -755,14 +782,14 @@ export function OverviewView({
       </div>
 
       {/* Bottom Full-Width Chart */}
-      <div className="border border-slate-200 bg-[#f4f6f8] flex flex-col">
-        <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-xs font-bold text-slate-900">
+      <div className="border border-slate-200 bg-[#F4F9FB] flex flex-col">
+        <div className="bg-[#d6e6eb] py-1.5 px-3 text-center text-s font-bold text-slate-900">
           Scheme-wise KPIs count
         </div>
-        <div className="p-3 h-[270px] overflow-x-auto custom-scrollbar">
+        <div className="p-3 h-[360px] overflow-x-auto custom-scrollbar">
           <div
             style={{
-              minWidth: Math.max(720, schemeKpiSorted.length * 32),
+              minWidth: Math.max(720, schemeKpiSorted.length * 56),
               height: "100%",
             }}
           >

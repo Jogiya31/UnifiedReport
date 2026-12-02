@@ -75,6 +75,111 @@ function makeSafeId(str) {
     .replace(/^_|_$/g, '');
 }
 
+export const ALL_SCHEMES_ID = '__all_schemes__';
+export const ALL_KPIS_ID = '__all_kpis__';
+export const ALL_SCHEMES_NAME = 'All Schemes';
+
+export function buildAllSchemesOption(schemes) {
+  return {
+    id: ALL_SCHEMES_ID,
+    name: ALL_SCHEMES_NAME,
+    sector: 'All',
+    ministry: 'All',
+    department: 'All',
+    granularity: 'All',
+    periodicity: 'All',
+    dgqiSchemeScore: 'N/A',
+    dgqiMinistryScore: 'N/A',
+    kpis: schemes.flatMap((scheme) =>
+      scheme.kpis.map((kpi) => ({ ...kpi, schemeName: scheme.name }))
+    ),
+  };
+}
+
+const BOOLEAN_ROW_FIELDS = [
+  'Critical_KPI',
+  'Target_Oriented',
+  'Social_Category_Classification',
+  'Gender_Classification',
+  'Sectoral_KPI_Status',
+  'Beneficiary_Oriented_Status',
+];
+
+export function normalizeUnifiedReportRow(row) {
+  const normalized = Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [
+      key,
+      typeof value === 'string' ? value.trim() : value,
+    ])
+  );
+
+  for (const field of BOOLEAN_ROW_FIELDS) {
+    normalized[field] =
+      typeof normalized[field] === 'boolean'
+        ? normalized[field]
+        : normalized[field]?.toUpperCase() === 'Y';
+  }
+
+  normalized.Ratio_NonRatio =
+    normalized['Ratio/NonRatio'] ?? normalized.Ratio_NonRatio ?? '';
+
+  return normalized;
+}
+
+export function buildFilterOptionsFromRows(rows) {
+  const isFilterValue = (value) => {
+    const text = String(value ?? '').trim();
+    return text !== '' && text.toUpperCase() !== 'NA' && text !== '-1';
+  };
+  const uniqueSorted = (getValue) =>
+    Array.from(
+      new Set(
+        rows
+          .map(getValue)
+          .filter(isFilterValue)
+          .map((value) => String(value).trim())
+      )
+    ).sort((a, b) => a.localeCompare(b));
+  const departmentsBySector = {};
+  const districtsByState = {};
+
+  for (const row of rows) {
+    if (isFilterValue(row.sector_name) && isFilterValue(row.dep_name)) {
+      (departmentsBySector[row.sector_name] ??= new Set()).add(row.dep_name);
+    }
+    if (isFilterValue(row.StateName) && isFilterValue(row.DistrictName)) {
+      (districtsByState[row.StateName] ??= new Set()).add(row.DistrictName);
+    }
+  }
+
+  const sortedValues = (values) =>
+    Array.from(values).sort((a, b) => a.localeCompare(b));
+
+  return {
+    periodicities: uniqueSorted((row) => row.Data_Frequency),
+    granularities: uniqueSorted((row) => row.Scheme_Granularity),
+    sectors: uniqueSorted((row) => row.sector_name),
+    departments: uniqueSorted((row) => row.dep_name),
+    departmentsBySector: Object.fromEntries(
+      Object.entries(departmentsBySector).map(([sector, departments]) => [
+        sector,
+        sortedValues(departments),
+      ])
+    ),
+    schemes: uniqueSorted((row) => row.scheme_name),
+    states: uniqueSorted((row) => row.StateName),
+    districtsByState: Object.fromEntries(
+      Object.entries(districtsByState).map(([state, districts]) => [
+        state,
+        sortedValues(districts),
+      ])
+    ),
+    kpiCategories: uniqueSorted((row) => row.kpi_category),
+    kpiTypes: uniqueSorted((row) => row.KPI_Type),
+    geoLevels: uniqueSorted((row) => row.Value_Geo_Level),
+  };
+}
+
 function pickValueAndUnit(row, level) {
   if (level === 'district') {
     const val =
@@ -203,8 +308,9 @@ export function buildStateKpisFromRows(
   selectedDistrictName,
   filters
 ) {
+  const allSchemes = schemeName === ALL_SCHEMES_NAME;
   const matching = rows.filter((r) => {
-    if (r.scheme_name !== schemeName) return false;
+    if (!allSchemes && r.scheme_name !== schemeName) return false;
     if (selectedStateName && selectedStateName !== 'All' && r.StateName !== selectedStateName) {
       return false;
     }
@@ -250,13 +356,14 @@ export function buildStateKpisFromRows(
 
   for (const row of matching) {
     const kpiName = row.display_kpi_name || 'Unnamed KPI';
-    const key = kpiName.toLowerCase();
+    const key = `${allSchemes ? `${row.scheme_name}::` : ''}${kpiName.toLowerCase()}`;
     const { val, unit } = pickValueAndUnit(row, level);
     const kind = inferKpiKind(row.Ratio_NonRatio, unit);
 
     if (!kpiAgg.has(key)) {
       kpiAgg.set(key, {
-        id: `${makeSafeId(schemeName)}__${makeSafeId(kpiName)}`,
+        id: `${makeSafeId(allSchemes ? row.scheme_name : schemeName)}__${makeSafeId(kpiName)}`,
+        schemeName: row.scheme_name,
         name: kpiName,
         kpiCategory: row.kpi_category || 'P',
         dataTimeRange: formatDateRange(row.fromdate, row.todate),

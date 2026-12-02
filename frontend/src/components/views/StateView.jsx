@@ -6,14 +6,21 @@ import {
   formatIndianCompact,
   lollipopDotPlugin,
 } from '../../utils/chartSetup';
-import { buildStateKpisFromRows } from '../../utils/dbTransform';
+import {
+  ALL_KPIS_ID,
+  ALL_SCHEMES_ID,
+  ALL_SCHEMES_NAME,
+  buildAllSchemesOption,
+  buildStateKpisFromRows,
+} from '../../utils/dbTransform';
 import { exportToExcel } from '../../utils/exportUtils';
 import { ExportButtons } from '../ExportButtons';
+import { SearchableSelect } from '../SearchableSelect';
 import {
   FILTER_LABEL_CLASS,
   FILTER_SELECT_CLASS,
-  OverviewFilterStrip,
-} from '../OverviewFilterStrip';
+} from '../StateFilterStrip';
+import { StateFilterStrip } from '../StateFilterStrip';
 
 export function StateView({
   rawRows,
@@ -27,6 +34,7 @@ export function StateView({
   onUpdateFilters,
 }) {
   const statesList = filterOptions?.states ?? [];
+  const allSchemesSelected = selectedSchemeId === ALL_SCHEMES_ID;
 
   const matchingSchemes = useMemo(() => {
     const allowedSchemesForState =
@@ -58,6 +66,7 @@ export function StateView({
   ]);
 
   useEffect(() => {
+    if (allSchemesSelected) return;
     if (
       matchingSchemes.length > 0 &&
       !matchingSchemes.some((s) => s.id === selectedSchemeId)
@@ -67,12 +76,26 @@ export function StateView({
   }, [matchingSchemes, selectedSchemeId, onSelectSchemeId]);
 
   const scheme = useMemo(
-    () =>
-      matchingSchemes.find((s) => s.id === selectedSchemeId) ??
-      matchingSchemes[0] ??
-      null,
-    [matchingSchemes, selectedSchemeId]
+    () => {
+      if (allSchemesSelected) {
+        return matchingSchemes.length > 0
+          ? buildAllSchemesOption(matchingSchemes)
+          : null;
+      }
+      return (
+        matchingSchemes.find((s) => s.id === selectedSchemeId) ??
+        matchingSchemes[0] ??
+        null
+      );
+    },
+    [allSchemesSelected, matchingSchemes, selectedSchemeId]
   );
+
+  const stateRows = useMemo(() => {
+    if (!allSchemesSelected) return rawRows;
+    const schemeNames = new Set(matchingSchemes.map((item) => item.name));
+    return rawRows.filter((row) => schemeNames.has(row.scheme_name));
+  }, [allSchemesSelected, matchingSchemes, rawRows]);
 
   const stateDistricts = useMemo(() => {
     if (!filterOptions?.districtsByState || selectedStateName === 'All') {
@@ -90,22 +113,33 @@ export function StateView({
   const stateKpis = useMemo(() => {
     if (!scheme) return [];
     return buildStateKpisFromRows(
-      rawRows,
+      stateRows,
       scheme.name,
       selectedStateName,
       selectedDistrictName,
       filters
     );
-  }, [rawRows, scheme, selectedStateName, selectedDistrictName, filters]);
+  }, [stateRows, scheme, selectedStateName, selectedDistrictName, filters]);
 
   const [selectedKpiId, setSelectedKpiId] = useState('');
 
   useEffect(() => {
+    if (selectedKpiId === ALL_KPIS_ID) return;
+    if (stateKpis.some((kpi) => kpi.id === selectedKpiId)) return;
     setSelectedKpiId(stateKpis[0]?.id ?? '');
-  }, [scheme?.id, selectedStateName, selectedDistrictName, stateKpis]);
+  }, [
+    scheme?.id,
+    selectedStateName,
+    selectedDistrictName,
+    selectedKpiId,
+    stateKpis,
+  ]);
 
   const activeKpi = useMemo(
-    () => stateKpis.find((k) => k.id === selectedKpiId) ?? stateKpis[0] ?? null,
+    () =>
+      selectedKpiId === ALL_KPIS_ID
+        ? null
+        : stateKpis.find((k) => k.id === selectedKpiId) ?? stateKpis[0] ?? null,
     [stateKpis, selectedKpiId]
   );
 
@@ -341,6 +375,9 @@ export function StateView({
   const handleExportExcel = () => {
     if (!scheme) return;
     const cols = [
+      ...(allSchemesSelected
+        ? [{ header: 'Scheme', accessor: (r) => r.schemeName }]
+        : []),
       { header: 'KPI', accessor: (r) => r.name },
       { header: 'KPI Category', accessor: (r) => r.kpiCategory },
       { header: 'Data Time Range', accessor: (r) => r.dataTimeRange },
@@ -365,27 +402,33 @@ export function StateView({
   return (
     <div className="space-y-2.5 px-2 sm:px-3 pb-4">
       {/* Dark Forest Green Select Scheme Bar + Excel & PDF Export Icons */}
-      <div className="flex items-center gap-2">
-        <div className="flex-1 bg-[#1e3116] text-white px-3 py-1.5 flex flex-col items-stretch">
+      <div className="flex justify-center items-center gap-5">
+        <div className="flex-1 max-w-[660px] bg-[#213A1D] text-white px-3 py-1.5 flex flex-col items-stretch">
           <div className="text-center text-xs font-semibold text-white mb-1">
             Select Scheme
           </div>
-          <select
+          <SearchableSelect
             aria-label="Select Scheme"
-            value={matchingSchemes.length === 0 || !scheme ? '' : scheme.id}
-            onChange={(e) => onSelectSchemeId(e.target.value)}
+            value={
+              allSchemesSelected
+                ? ALL_SCHEMES_ID
+                : matchingSchemes.length === 0 || !scheme
+                  ? ''
+                  : scheme.id
+            }
+            onChange={onSelectSchemeId}
+            options={[
+              ...(matchingSchemes.length > 0
+                ? [{ value: ALL_SCHEMES_ID, label: ALL_SCHEMES_NAME }]
+                : [{ value: '', label: 'No schemes match filters', disabled: true }]),
+              ...matchingSchemes.map((item) => ({
+                value: item.id,
+                label: item.name,
+              })),
+            ]}
             className="w-full bg-white text-slate-900 text-xs font-medium border border-slate-300 px-2 py-1 focus:outline-none"
-          >
-            {matchingSchemes.length === 0 ? (
-              <option value="">No schemes match filters</option>
-            ) : (
-              matchingSchemes.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))
-            )}
-          </select>
+            placeholder="No schemes match filters"
+          />
         </div>
         <ExportButtons
           onExportExcel={handleExportExcel}
@@ -394,45 +437,45 @@ export function StateView({
       </div>
 
       {/* Unified Overview Filter Strip + DB-driven State/District selectors */}
-      <OverviewFilterStrip
+      <StateFilterStrip
         filters={filters}
         filterOptions={filterOptions}
         onUpdateFilters={onUpdateFilters}
         totalColumns={10}
         leadingFilters={
           <>
-            <div>
+            <div className="bg-[#DBF1D5] p-1.5 w-full">
               <label className={FILTER_LABEL_CLASS}>Select State</label>
-              <select
+              <SearchableSelect
                 aria-label="Select State"
                 value={selectedStateName}
-                onChange={(e) => onSelectStateName(e.target.value)}
+                onChange={onSelectStateName}
+                options={[
+                  { value: 'All', label: '(All)' },
+                  ...statesList.map((state) => ({
+                    value: state,
+                    label: state,
+                  })),
+                ]}
                 className={FILTER_SELECT_CLASS}
-              >
-                <option value="All">(All)</option>
-                {statesList.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
-            <div>
+            <div className="bg-[#DBF1D5] p-1.5 w-full">
               <label className={FILTER_LABEL_CLASS}>Select District</label>
-              <select
+              <SearchableSelect
                 aria-label="Select District"
                 value={selectedDistrictName}
-                onChange={(e) => setSelectedDistrictName(e.target.value)}
+                onChange={setSelectedDistrictName}
+                options={[
+                  { value: 'ALL', label: '(All)' },
+                  ...stateDistricts.map((district) => ({
+                    value: district,
+                    label: district,
+                  })),
+                ]}
                 className={FILTER_SELECT_CLASS}
-              >
-                <option value="ALL">(All)</option>
-                {stateDistricts.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </>
         }
@@ -445,23 +488,26 @@ export function StateView({
       ) : (
         <>
           {/* Centered Scheme + State Metadata Header */}
-          <div className="pt-2 pb-1 text-center">
+          <div className="pt-6  pb-1 border-t border-dashed text-center">
             <div className="text-sm font-bold text-[#4c7d36]">
-              Selected Scheme: {scheme.name}
+              <span className="font-normal text-lg text-green-800">Selected Scheme:</span>
+               <span className="text-green-900 text-lg ml-2">{scheme.name}</span>
             </div>
-            <div className="text-[11px] italic font-semibold text-[#4c7d36] mt-0.5">
-              (for {stateLabel} - {districtText})
+            <div className="text-[12px] italic font-semibold text-[#4c7d36] mt-0.5">
+              (for <span className="font-extrabold">{stateLabel}</span> - <span className="font-bold">{districtText}</span>)
             </div>
             <div className="text-[11px] text-slate-700 mt-1 space-y-0.5">
               <div>
-                <span className="font-semibold">Sector:</span> {scheme.sector}
+                <span className=" text-[12px]">Sector:</span> 
+                <span className="font-bold text-[12px] ml-1">{scheme.sector}</span>
               </div>
               <div>
-                <span className="font-semibold">Ministry:</span> {scheme.ministry}
+                <span className=" text-[12px]">Ministry:</span> 
+                <span className="font-bold text-[12px] ml-1">{scheme.ministry}</span>
               </div>
               <div>
-                <span className="font-semibold">Department Name:</span>{' '}
-                {scheme.department}
+                <span className=" text-[12px]">Department Name:</span>{' '}
+                <span className="font-bold text-[12px] ml-1">{scheme.department}</span>
               </div>
             </div>
             <div className="mt-2 pt-1.5 border-t border-slate-400 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-800">
@@ -489,12 +535,12 @@ export function StateView({
             ].map((box) => (
               <div
                 key={box.label}
-                className="bg-[#f2f6ee] py-2.5 px-2 text-center flex flex-col justify-center"
+                className="bg-[#f2f6ee] py-4 px-2 text-center flex flex-col justify-center"
               >
-                <div className="text-[11px] text-[#4c7d36] leading-tight">
+                <div className="text-[13px] font-bold text-[#4c7d36] leading-tight">
                   {box.label}
                 </div>
-                <div className="text-sm font-bold text-[#3d6b29] tabular-nums mt-0.5">
+                <div className="text-lg font-bold text-[#3d6b29] tabular-nums mt-0.5">
                   {box.value}
                 </div>
               </div>
@@ -755,11 +801,50 @@ export function StateView({
                 (for {stateLabel} - {districtText})
               </span>
             </div>
+            <div className="px-3 py-2 border-b border-slate-200 bg-white">
+              <label
+                htmlFor="state-kpi-selection"
+                className="block text-[11px] font-semibold text-slate-700 mb-1"
+              >
+                Select KPI for detail inspection
+              </label>
+              <SearchableSelect
+                id="state-kpi-selection"
+                aria-label="Select KPI for detail inspection"
+                value={
+                  selectedKpiId === ALL_KPIS_ID
+                    ? ALL_KPIS_ID
+                    : activeKpi?.id ?? ''
+                }
+                onChange={setSelectedKpiId}
+                options={[
+                  ...(stateKpis.length > 0
+                    ? [{ value: ALL_KPIS_ID, label: 'All KPIs' }]
+                    : []),
+                  ...stateKpis.map((kpi) => ({
+                    value: kpi.id,
+                    label: allSchemesSelected
+                      ? `${kpi.name} — ${kpi.schemeName}`
+                      : kpi.name,
+                  })),
+                ]}
+                className="w-full h-7 px-2 text-xs bg-white border border-slate-300 text-slate-900 focus:outline-none"
+                placeholder="No KPIs available"
+              />
+              {selectedKpiId === ALL_KPIS_ID && (
+                <div className="mt-1 text-[11px] text-slate-500">
+                  All KPIs are included in the summary; no single KPI is selected.
+                </div>
+              )}
+            </div>
 
             <div className="overflow-x-auto max-h-[300px] overflow-y-auto custom-scrollbar">
               <table className="w-full text-left border-collapse text-[11px]">
                 <thead className="sticky top-0 bg-[#c8d6bd] border-b border-slate-300">
                   <tr className="text-slate-900 font-semibold">
+                    {allSchemesSelected && (
+                      <th className="py-1.5 px-2.5">Scheme</th>
+                    )}
                     <th className="py-1.5 px-2.5">KPI</th>
                     <th className="py-1.5 px-2">KPI Category</th>
                     <th className="py-1.5 px-2">Data Time Range</th>
@@ -781,6 +866,11 @@ export function StateView({
                           : 'bg-white hover:bg-[#ebf2e4]'
                       }`}
                     >
+                      {allSchemesSelected && (
+                        <td className="py-1.5 px-2.5 text-slate-700">
+                          {k.schemeName}
+                        </td>
+                      )}
                       <td className="py-1.5 px-2.5 text-slate-900">{k.name}</td>
                       <td className="py-1.5 px-2 text-slate-700">{k.kpiCategory}</td>
                       <td className="py-1.5 px-2 text-slate-600 whitespace-nowrap">

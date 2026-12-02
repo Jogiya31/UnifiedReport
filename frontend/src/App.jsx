@@ -3,7 +3,11 @@ import { TabHeader } from './components/TabHeader';
 import { NationalView } from './components/views/NationalView';
 import { OverviewView } from './components/views/OverviewView';
 import { StateView } from './components/views/StateView';
-import { buildNationalSchemesFromRows } from './utils/dbTransform';
+import {
+  buildFilterOptionsFromRows,
+  buildNationalSchemesFromRows,
+  normalizeUnifiedReportRow,
+} from './utils/dbTransform';
 
 const DEFAULT_FILTERS = {
   periodicity: 'All',
@@ -55,12 +59,22 @@ export default function App() {
         }
         const payload = await res.json();
         if (!active) return;
-
-        const rows = Array.isArray(payload.rows) ? payload.rows : [];
-        setRawRows(rows);
-        if (payload.filters) {
-          setFilterOptions(payload.filters);
+        if (payload.success === false) {
+          throw new Error(payload.message || 'The API reported a failure.');
         }
+
+        const responseRows = Array.isArray(payload.data)
+          ? payload.data
+          : Array.isArray(payload.rows)
+            ? payload.rows
+            : null;
+        if (!responseRows) {
+          throw new Error('The API response did not contain a data array.');
+        }
+
+        const rows = responseRows.map(normalizeUnifiedReportRow);
+        setRawRows(rows);
+        setFilterOptions(payload.filters || buildFilterOptionsFromRows(rows));
 
         const builtSchemes = buildNationalSchemesFromRows(rows);
         if (builtSchemes.length > 0) {

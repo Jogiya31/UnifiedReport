@@ -33,7 +33,7 @@ export function TabHeader({ activeTab, onSelectTab }) {
                   onSelectTab(tab.id);
                 }
               }}
-              className={`min-w-[115px] sm:min-w-[136px] h-8 px-4 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-w-[115px] sm:min-w-[136px] py-4 px-6 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 tab.disabled
                   ? 'bg-[#e7e8ea] text-[#aeb3b8] cursor-not-allowed'
                   : isActive
@@ -47,13 +47,13 @@ export function TabHeader({ activeTab, onSelectTab }) {
         })}
       </nav>
 
-      <div className="mt-4 text-center">
+      <div className="mt-6 mb-3 text-center">
         <h1 className="text-xl sm:text-[22px] tracking-tight text-slate-900">
           <span className="font-bold">UNIFIED REPORT</span>{' '}
-          <span className="font-normal text-slate-600 text-base sm:text-lg">All KPI</span>
+          <span className=" text-slate-600 text-base font-bold">All KPI</span>
         </h1>
         {activeTab === 'overview' && (
-          <div className="text-xs font-semibold text-slate-800 mt-0.5">Overview</div>
+          <div className="text-md font-bold text-slate-800 mt-0.5">Overview</div>
         )}
       </div>
     </header>

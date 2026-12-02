@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
+import { SearchableSelect } from './SearchableSelect';
 
 export const FILTER_LABEL_CLASS =
-  'block font-semibold text-slate-800 mb-0.5 truncate';
+  'block font-bold text-slate-800 mb-0.5 truncate';
 
 export const FILTER_SELECT_CLASS =
   'w-full h-6 px-1.5 text-[11px] bg-white border border-slate-700 text-slate-900 focus:outline-none';
@@ -16,6 +17,8 @@ export function OverviewFilterStrip({
   const periodicities = filterOptions?.periodicities ?? [];
   const granularities = filterOptions?.granularities ?? [];
   const sectors = filterOptions?.sectors ?? [];
+  const toOptions = (values) =>
+    [{ value: 'All', label: '(All)' }, ...values.map((value) => ({ value, label: value }))];
 
   const departments = useMemo(() => {
     if (!filterOptions) return [];
@@ -34,154 +37,110 @@ export function OverviewFilterStrip({
     <div className={`grid ${gridColsClass} text-[11px] no-print`}>
       {leadingFilters}
 
-      <div>
+      <div className="bg-[#D3E7EC] p-1 p-1">
         <label className={FILTER_LABEL_CLASS}>Periodicity</label>
-        <select
+        <SearchableSelect
           aria-label="Periodicity"
           value={filters.periodicity}
-          onChange={(e) =>
-            onUpdateFilters({
-              periodicity: e.target.value,
-            })
-          }
+          onChange={(value) => onUpdateFilters({ periodicity: value })}
+          options={toOptions(periodicities)}
           className={FILTER_SELECT_CLASS}
-        >
-          <option value="All">(All)</option>
-          {periodicities.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
+        />
       </div>
 
-      <div>
+      <div className="bg-[#D3E7EC] p-1">
         <label className={FILTER_LABEL_CLASS}>Select Scheme Granularity</label>
-        <select
+        <SearchableSelect
           aria-label="Select Scheme Granularity"
           value={filters.granularity}
-          onChange={(e) =>
-            onUpdateFilters({
-              granularity: e.target.value,
-            })
-          }
+          onChange={(value) => onUpdateFilters({ granularity: value })}
+          options={toOptions(granularities)}
           className={FILTER_SELECT_CLASS}
-        >
-          <option value="All">(All)</option>
-          {granularities.map((g) => (
-            <option key={g} value={g}>
-              {g}
-            </option>
-          ))}
-        </select>
+        />
       </div>
 
-      <div>
+      <div className="bg-[#D3E7EC] p-1">
         <label className={FILTER_LABEL_CLASS}>Select Sector</label>
-        <select
+        <SearchableSelect
           aria-label="Select Sector"
           value={filters.sector}
-          onChange={(e) =>
-            onUpdateFilters({ sector: e.target.value, department: 'All' })
+          onChange={(value) =>
+            onUpdateFilters({ sector: value, department: 'All' })
           }
+          options={toOptions(sectors)}
           className={FILTER_SELECT_CLASS}
-        >
-          <option value="All">(All)</option>
-          {sectors.map((sec) => (
-            <option key={sec} value={sec}>
-              {sec}
-            </option>
-          ))}
-        </select>
+        />
       </div>
 
-      <div>
+      <div className="bg-[#D3E7EC] p-1">
         <label className={FILTER_LABEL_CLASS}>Select Department</label>
-        <select
+        <SearchableSelect
           aria-label="Select Department"
           value={filters.department}
-          onChange={(e) => onUpdateFilters({ department: e.target.value })}
+          onChange={(value) => onUpdateFilters({ department: value })}
+          options={toOptions(departments)}
           className={FILTER_SELECT_CLASS}
-        >
-          <option value="All">(All)</option>
-          {departments.map((dept) => (
-            <option key={dept} value={dept}>
-              {dept}
-            </option>
-          ))}
-        </select>
+        />
       </div>
 
-      <div>
+      <div className="bg-[#D3E7EC] p-1">
         <label className={FILTER_LABEL_CLASS}>Beneficiary KPI</label>
-        <select
+        <SearchableSelect
           aria-label="Beneficiary KPI"
           value={filters.beneficiaryKpi}
-          onChange={(e) =>
-            onUpdateFilters({
-              beneficiaryKpi: e.target.value,
-            })
-          }
+          onChange={(value) => onUpdateFilters({ beneficiaryKpi: value })}
+          options={[
+            { value: 'All', label: '(All)' },
+            { value: 'Beneficiary KPIs', label: 'Beneficiary KPIs' },
+            { value: 'Non-Beneficiary KPIs', label: 'Non-Beneficiary KPIs' },
+          ]}
           className={FILTER_SELECT_CLASS}
-        >
-          <option value="All">(All)</option>
-          <option value="Beneficiary KPIs">Beneficiary KPIs</option>
-          <option value="Non-Beneficiary KPIs">Non-Beneficiary KPIs</option>
-        </select>
+        />
       </div>
 
-      <div>
+      <div className="bg-[#D3E7EC] p-1">
         <label className={FILTER_LABEL_CLASS}>Critical KPI</label>
-        <select
+        <SearchableSelect
           aria-label="Critical KPI"
           value={filters.criticalKpi}
-          onChange={(e) =>
-            onUpdateFilters({
-              criticalKpi: e.target.value,
-            })
-          }
+          onChange={(value) => onUpdateFilters({ criticalKpi: value })}
+          options={[
+            { value: 'All', label: '(All)' },
+            { value: 'Non-Critical KPIs', label: 'Non-Critical KPIs' },
+            { value: 'Critical KPIs', label: 'Critical KPIs' },
+          ]}
           className={FILTER_SELECT_CLASS}
-        >
-          <option value="All">(All)</option>
-          <option value="Non-Critical KPIs">Non-Critical KPIs</option>
-          <option value="Critical KPIs">Critical KPIs</option>
-        </select>
+        />
       </div>
 
-      <div>
+      <div className="bg-[#D3E7EC] p-1" >
         <label className={FILTER_LABEL_CLASS}>Sectoral KPI</label>
-        <select
+        <SearchableSelect
           aria-label="Sectoral KPI"
           value={filters.sectoralKpi}
-          onChange={(e) =>
-            onUpdateFilters({
-              sectoralKpi: e.target.value,
-            })
-          }
+          onChange={(value) => onUpdateFilters({ sectoralKpi: value })}
+          options={[
+            { value: 'All', label: '(All)' },
+            { value: 'Sectoral KPIs', label: 'Sectoral KPIs' },
+            { value: 'Non-Sectoral KPIs', label: 'Non-Sectoral KPIs' },
+          ]}
           className={FILTER_SELECT_CLASS}
-        >
-          <option value="All">(All)</option>
-          <option value="Sectoral KPIs">Sectoral KPIs</option>
-          <option value="Non-Sectoral KPIs">Non-Sectoral KPIs</option>
-        </select>
+        />
       </div>
 
-      <div>
+      <div className="bg-[#D3E7EC] p-1" >
         <label className={FILTER_LABEL_CLASS}>Target KPI</label>
-        <select
+        <SearchableSelect
           aria-label="Target KPI"
           value={filters.targetKpi}
-          onChange={(e) =>
-            onUpdateFilters({
-              targetKpi: e.target.value,
-            })
-          }
+          onChange={(value) => onUpdateFilters({ targetKpi: value })}
+          options={[
+            { value: 'All', label: '(All)' },
+            { value: 'Target KPIs', label: 'Target KPIs' },
+            { value: 'Non-Target KPIs', label: 'Non-Target KPIs' },
+          ]}
           className={FILTER_SELECT_CLASS}
-        >
-          <option value="All">(All)</option>
-          <option value="Target KPIs">Target KPIs</option>
-          <option value="Non-Target KPIs">Non-Target KPIs</option>
-        </select>
+        />
       </div>
     </div>
   );
