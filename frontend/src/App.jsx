@@ -47,7 +47,9 @@ export default function App() {
       setLoadError('');
       try {
         const apiBase = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
-        const res = await fetch(`${apiBase}/api/unified-data`);
+        const res = await fetch(`${apiBase}/api/unified-report`, {
+          cache: 'no-store',
+        });
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
