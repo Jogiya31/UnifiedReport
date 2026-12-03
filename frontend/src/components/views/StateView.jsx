@@ -22,6 +22,135 @@ import {
 } from '../StateFilterStrip';
 import { StateFilterStrip } from '../StateFilterStrip';
 
+const GENDER_COLORS = {
+  Male: '#4f81bd',
+  Female: '#c0507a',
+  Transgender: '#b04de5',
+  Other: '#849eb8',
+};
+
+const GENDER_TAG_ORDER = new Map([
+  ['Male', 0],
+  ['Female', 1],
+  ['Transgender', 2],
+  ['Other', 3],
+]);
+
+const SOCIAL_COLORS = {
+  'SC Category': '#d49a2a',
+  'ST Category': '#9e473c',
+  'SC/ST': '#97c188',
+  'OBC Category': '#7ebc79',
+  Minority: '#b497bd',
+  Other: '#849eb8',
+};
+
+const SOCIAL_TAG_ORDER = new Map([
+  ['SC Category', 0],
+  ['ST Category', 1],
+  ['SC/ST', 2],
+  ['OBC Category', 3],
+  ['Minority', 4],
+  ['Other', 5],
+]);
+
+function isRatioDistributionKpi(kpi) {
+  return (
+    kpi.kind === 'Percent' ||
+    /\b(?:ger|parity\s+index)\b/i.test(kpi.name || '')
+  );
+}
+
+function getNormalizedGenderTag(kpi) {
+  if (kpi.genderTag && kpi.genderTag !== 'Other') return kpi.genderTag;
+  const name = kpi.name || '';
+  if (/\bwoman\b|\bgirls?\b/i.test(name)) return 'Female';
+  if (/\bboys?\b|\bman\b/i.test(name)) return 'Male';
+  return kpi.genderTag || 'Other';
+}
+
+function cleanDistributionMetricName(raw) {
+  const original = String(raw ?? '').trim();
+  let s = original
+    .replace(/\benrolmens?\b/gi, 'Enrolments')
+    .replace(/\btransgenders\b/gi, 'Transgender')
+    .replace(/\bbeneficiar(?:y|ies)\b/gi, 'Beneficiaries')
+    .replace(/\btrained\b/gi, 'Trained')
+    .replace(
+      /\(\s*(?:(?:SC|ST|OBC|GEN|General|Minority|Male|Female|Transgender|Women|Woman|Men|Girls?|Boys?)\s*[/,&]?\s*)+\)/gi,
+      ''
+    )
+    .replace(
+      /\b(?:SC\s*\/\s*ST|SC\s+(?:and|or|&)\s+ST|SCST|SC|ST|OBC|GEN|Minority)\b/gi,
+      ''
+    )
+    .replace(
+      /\b(?:Transgender|Females?|Males?|Women|Woman|Men|Girls?|Boys?)\b/gi,
+      ''
+    )
+    .replace(/^\s*(?:Total|No\.?\s*of|Number\s+of|Count\s+for)\s+/i, '')
+    .replace(/[\s\-–—,&/]+$/g, '')
+    .replace(/^[\s\-–—,&/]+/g, '')
+    .replace(/\s+(?:to|for|of|by|with|in|against|out)$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!s) return original;
+  if (/^enrolments?$/i.test(s)) return 'Enrolments';
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function getGenderDistributionName(kpiName) {
+  const name = String(kpiName ?? '').trim();
+  if (/workers\s+against\s+active\s+workers/i.test(name)) {
+    return 'Active Workers';
+  }
+  if (/persondays\s+out\s+of\s+total\s+persondays/i.test(name)) {
+    return 'Employment Generated (in PersonDays)';
+  }
+  return cleanDistributionMetricName(name);
+}
+
+function getSocialDistributionName(kpiName) {
+  const name = String(kpiName ?? '').trim();
+  if (/workers\s+against\s+active\s+workers/i.test(name)) {
+    return 'Active Workers';
+  }
+  if (/persondays\s+out\s+of\s+total\s+persondays/i.test(name)) {
+    return 'Employment Generated (in PersonDays)';
+  }
+  return cleanDistributionMetricName(name);
+}
+
+function wrapStateTickLabel(name) {
+  const text = String(name ?? '').trim();
+  if (text.length <= 24) return text;
+  const words = text.split(/\s+/);
+  let line1 = '';
+  let idx = 0;
+  while (idx < words.length) {
+    const next = line1 ? `${line1} ${words[idx]}` : words[idx];
+    if (next.length > 22 && line1) break;
+    line1 = next;
+    idx += 1;
+  }
+  const rest = words.slice(idx).join(' ');
+  if (!rest) return line1;
+  const line2 = rest.length > 24 ? `${rest.slice(0, 22)}..` : rest;
+  return [line1, line2];
+}
+
+function getSageGradientColor(value, minVal, maxVal) {
+  const t =
+    maxVal > minVal
+      ? Math.max(0, Math.min(1, (value - minVal) / (maxVal - minVal)))
+      : 1;
+  const r = Math.round(202 + (115 - 202) * t);
+  const g = Math.round(220 + (148 - 220) * t);
+  const b = Math.round(190 + (98 - 190) * t);
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
 export function StateView({
   rawRows,
   schemes,
@@ -135,6 +264,18 @@ export function StateView({
     stateKpis,
   ]);
 
+  const [kpiSortAsc, setKpiSortAsc] = useState(true);
+
+  const sortedStateKpis = useMemo(() => {
+    const copy = [...stateKpis];
+    copy.sort((a, b) =>
+      kpiSortAsc
+        ? a.name.localeCompare(b.name)
+        : b.name.localeCompare(a.name)
+    );
+    return copy;
+  }, [stateKpis, kpiSortAsc]);
+
   const activeKpi = useMemo(
     () =>
       selectedKpiId === ALL_KPIS_ID
@@ -142,6 +283,98 @@ export function StateView({
         : stateKpis.find((k) => k.id === selectedKpiId) ?? stateKpis[0] ?? null,
     [stateKpis, selectedKpiId]
   );
+
+  const stateWiseDistribution = useMemo(() => {
+    if (!activeKpi || !scheme) return [];
+    const targetSchemeName = activeKpi.schemeName || scheme.name;
+    const byState = new Map();
+
+    for (const r of rawRows) {
+      if (r.scheme_name !== targetSchemeName) continue;
+      if ((r.display_kpi_name || 'Unnamed KPI') !== activeKpi.name) continue;
+      if (
+        !r.StateName ||
+        r.StateName.toUpperCase() === 'NA' ||
+        r.StateName === '-1'
+      ) {
+        continue;
+      }
+      if (
+        filters.periodicity !== 'All' &&
+        r.Data_Frequency !== filters.periodicity
+      ) {
+        continue;
+      }
+      if (
+        filters.beneficiaryKpi === 'Beneficiary KPIs' &&
+        !r.Beneficiary_Oriented_Status
+      ) {
+        continue;
+      }
+      if (
+        filters.beneficiaryKpi === 'Non-Beneficiary KPIs' &&
+        r.Beneficiary_Oriented_Status
+      ) {
+        continue;
+      }
+      if (filters.criticalKpi === 'Critical KPIs' && !r.Critical_KPI) {
+        continue;
+      }
+      if (filters.criticalKpi === 'Non-Critical KPIs' && r.Critical_KPI) {
+        continue;
+      }
+      if (
+        filters.sectoralKpi === 'Sectoral KPIs' &&
+        !r.Sectoral_KPI_Status
+      ) {
+        continue;
+      }
+      if (
+        filters.sectoralKpi === 'Non-Sectoral KPIs' &&
+        r.Sectoral_KPI_Status
+      ) {
+        continue;
+      }
+      if (filters.targetKpi === 'Target KPIs' && !r.Target_Oriented) continue;
+      if (filters.targetKpi === 'Non-Target KPIs' && r.Target_Oriented) {
+        continue;
+      }
+
+      const rawVal =
+        r.Abs_State_Level_Value ??
+        r.Abs_National_Level_Value ??
+        r.Abs_District_Level_Value ??
+        0;
+      const numVal = Number(rawVal) || 0;
+      const entry = byState.get(r.StateName) ?? {
+        state: r.StateName,
+        sum: 0,
+        count: 0,
+      };
+      entry.sum += numVal;
+      entry.count += 1;
+      byState.set(r.StateName, entry);
+    }
+
+    return Array.from(byState.values())
+      .map((entry) => ({
+        state: entry.state,
+        value:
+          activeKpi.kind === 'Percent' && entry.count > 1
+            ? Number((entry.sum / entry.count).toFixed(2))
+            : Number(entry.sum.toFixed(5)),
+      }))
+      .sort((a, b) => b.value - a.value);
+  }, [activeKpi, scheme, rawRows, filters]);
+
+  const stateWiseBounds = useMemo(() => {
+    if (stateWiseDistribution.length === 0) return { min: 0, max: 0 };
+    const vals = stateWiseDistribution.map((d) => d.value);
+    return {
+      min: Math.min(0, ...vals),
+      max: Math.max(...vals),
+    };
+  }, [stateWiseDistribution]);
 
   const counts = useMemo(
     () => ({
@@ -210,14 +443,128 @@ export function StateView({
     [stateKpis]
   );
 
-  const socialGroups = useMemo(() => {
-    const items = stateKpis.filter((k) => k.isSocial && k.socialTag);
-    return items;
+  const kpiChartCount = [
+    numericalKpis,
+    currencyKpis,
+    percentKpis,
+    ...(hasEmploymentGroups ? [employmentNoKpis, employmentDaysKpis] : []),
+  ].filter((items) => items.length > 0).length;
+
+  const kpiChartGridClass =
+    kpiChartCount === 1
+      ? 'lg:grid-cols-1'
+      : kpiChartCount === 2
+        ? 'lg:grid-cols-2'
+        : kpiChartCount === 4
+          ? 'lg:grid-cols-4'
+          : kpiChartCount >= 5
+            ? 'lg:grid-cols-5'
+            : 'lg:grid-cols-3';
+
+  const socialDistributions = useMemo(() => {
+    const rawItems = stateKpis.filter((k) => k.isSocial && k.socialTag);
+    const nonRatioItems = rawItems.filter((k) => !isRatioDistributionKpi(k));
+    const items = nonRatioItems.length > 0 ? nonRatioItems : rawItems;
+
+    const hasSplitCategories = items.some(
+      (k) => k.socialTag !== 'SC/ST' && k.socialTag !== 'Other'
+    );
+    const filteredItems = hasSplitCategories
+      ? items.filter((k) => k.socialTag !== 'SC/ST')
+      : items;
+
+    const groups = new Map();
+    for (const kpi of filteredItems) {
+      const groupName = getSocialDistributionName(kpi.name);
+      if (!groups.has(groupName)) {
+        groups.set(groupName, new Map());
+      }
+      const byTag = groups.get(groupName);
+      const tag = kpi.socialTag ?? 'Other';
+      const existing = byTag.get(tag);
+      if (!existing) {
+        byTag.set(tag, { ...kpi });
+      } else {
+        existing.value = Number(existing.value || 0) + Number(kpi.value || 0);
+      }
+    }
+
+    return Array.from(groups, ([name, byTag]) => ({
+      name,
+      items: Array.from(byTag.values()).sort(
+        (a, b) =>
+          (SOCIAL_TAG_ORDER.get(a.socialTag) ?? 99) -
+          (SOCIAL_TAG_ORDER.get(b.socialTag) ?? 99)
+      ),
+    }));
   }, [stateKpis]);
 
-  const genderGroups = useMemo(() => {
-    return stateKpis.filter((k) => k.isGender && k.genderTag);
+  const activeSocialLegendTags = useMemo(() => {
+    const seen = new Set();
+    for (const group of socialDistributions) {
+      for (const item of group.items) {
+        if (item.socialTag) seen.add(item.socialTag);
+      }
+    }
+    if (seen.size === 0) return [];
+    return [
+      'SC Category',
+      'ST Category',
+      'SC/ST',
+      'OBC Category',
+      'Minority',
+      'Other',
+    ].filter((tag) => seen.has(tag));
+  }, [socialDistributions]);
+
+  const genderDistributions = useMemo(() => {
+    const rawItems = stateKpis.filter((k) => k.isGender && k.genderTag);
+    const nonRatioItems = rawItems.filter((k) => !isRatioDistributionKpi(k));
+    const items = nonRatioItems.length > 0 ? nonRatioItems : rawItems;
+
+    const groups = new Map();
+    for (const kpi of items) {
+      const groupName = getGenderDistributionName(kpi.name);
+      if (!groups.has(groupName)) {
+        groups.set(groupName, new Map());
+      }
+      const byTag = groups.get(groupName);
+      const tag = getNormalizedGenderTag(kpi);
+      const existing = byTag.get(tag);
+      if (!existing) {
+        byTag.set(tag, { ...kpi, genderTag: tag });
+      } else {
+        existing.value = Number(existing.value || 0) + Number(kpi.value || 0);
+      }
+    }
+
+    return Array.from(groups, ([name, byTag]) => ({
+      name,
+      items: Array.from(byTag.values()).sort(
+        (a, b) =>
+          (GENDER_TAG_ORDER.get(a.genderTag) ?? 99) -
+          (GENDER_TAG_ORDER.get(b.genderTag) ?? 99)
+      ),
+    }));
   }, [stateKpis]);
+
+  const activeGenderLegendTags = useMemo(() => {
+    const seen = new Set();
+    for (const group of genderDistributions) {
+      for (const item of group.items) {
+        if (item.genderTag) seen.add(item.genderTag);
+      }
+    }
+    if (seen.size === 0) return [];
+    return ['Male', 'Female', 'Transgender', 'Other'].filter((tag) =>
+      seen.has(tag)
+    );
+  }, [genderDistributions]);
+
+  const hasGenderDist = genderDistributions.length > 0;
+  const hasSocialDist = socialDistributions.length > 0;
+  const distGridCols =
+    hasGenderDist && hasSocialDist ? 'lg:grid-cols-2' : 'lg:grid-cols-1';
 
   const buildGreenBarOptions = (items, kind) => ({
     indexAxis: 'y',
@@ -311,19 +658,13 @@ export function StateView({
     },
   });
 
-  const buildSocialDoughnutData = (items) => ({
-    labels: items.map((k) => k.socialTag ?? 'Other'),
+  const buildDoughnutData = (items, colorMap, tagGetter) => ({
+    labels: items.map(tagGetter),
     datasets: [
       {
         data: items.map((k) => k.value),
-        backgroundColor: items.map((k) =>
-          k.socialTag === 'SC Category'
-            ? '#d49a2a'
-            : k.socialTag === 'ST Category'
-            ? '#9e473c'
-            : k.socialTag === 'SC/ST'
-            ? '#97c188'
-            : '#5a9641'
+        backgroundColor: items.map(
+          (k) => colorMap[tagGetter(k)] ?? '#849eb8'
         ),
         borderColor: '#ffffff',
         borderWidth: 2,
@@ -333,33 +674,36 @@ export function StateView({
 
   const buildDoughnutOptions = (items) => {
     const total = items.reduce((a, b) => a + b.value, 0);
+    const kind = items[0]?.kind ?? 'Numerical';
+    const unit = items[0]?.unit;
     return {
       responsive: true,
       maintainAspectRatio: false,
-      cutout: '62%',
+      cutout: '72%',
       onClick: (_evt, elements) => {
         if (elements.length > 0) {
           const item = items[elements[0].index];
           if (item) setSelectedKpiId(item.id);
         }
       },
-      layout: { padding: 26 },
+      layout: { padding: { top: 30, bottom: 30, left: 56, right: 56 } },
       plugins: {
         legend: { display: false },
         datalabels: {
           anchor: 'end',
           align: 'end',
-          offset: 4,
+          offset: 5,
           color: '#111827',
           font: { size: 9, weight: 600 },
+          textAlign: 'center',
           formatter: (val, ctx) => {
             const lbl = ctx.chart.data.labels?.[ctx.dataIndex] ?? '';
-            return `${lbl}\n${formatIndianCompact(val, 'Numerical')}`;
+            return `${lbl}\n${formatIndianCompact(val, kind, unit)}`;
           },
         },
         centerText: {
           line1: 'All',
-          line2: formatIndianCompact(total, 'Numerical'),
+          line2: formatIndianCompact(total, kind, unit),
         },
       },
     };
@@ -547,112 +891,109 @@ export function StateView({
             ))}
           </div>
 
-          {/* KPI Charts Row with Olive-Sage Headers */}
-          <div
-            className={`grid grid-cols-1 gap-1.5 ${
-              hasEmploymentGroups ? 'lg:grid-cols-5' : 'lg:grid-cols-3'
-            }`}
-          >
-            <div className="border border-slate-200 bg-white flex flex-col">
-              <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
-                Numerical KPIs
-              </div>
-              <div className="p-2 h-[310px] overflow-y-auto custom-scrollbar">
-                {numericalKpis.length === 0 ? (
-                  <div className="h-full flex items-center justify-center text-xs text-slate-500">
-                    No numerical KPIs
+          {/* KPI Charts Row with Olive-Sage Headers (only sections with data) */}
+          {kpiChartCount > 0 && (
+            <div className={`grid grid-cols-1 ${kpiChartGridClass} gap-1.5`}>
+              {numericalKpis.length > 0 && (
+                <div className="border border-slate-200 bg-white flex flex-col">
+                  <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
+                    Numerical KPIs
                   </div>
-                ) : (
-                  <div style={{ height: Math.max(270, numericalKpis.length * 19) }}>
-                    <Bar
-                      data={{
-                        labels: numericalKpis.map((k) => k.name),
-                        datasets: [
-                          {
-                            data: numericalKpis.map((k) => k.value),
-                            backgroundColor: '#5a9641',
-                            barThickness: 10,
-                          },
-                        ],
+                  <div className="p-2 h-[310px] overflow-y-auto custom-scrollbar">
+                    <div
+                      style={{
+                        height: Math.max(270, numericalKpis.length * 19),
                       }}
-                      options={buildGreenBarOptions(numericalKpis, 'Numerical')}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="border border-slate-200 bg-white flex flex-col">
-              <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
-                Currency KPIs
-              </div>
-              <div className="p-2 h-[310px] overflow-y-auto custom-scrollbar">
-                {currencyKpis.length === 0 ? (
-                  <div className="h-full flex items-center justify-center text-xs text-slate-500">
-                    No currency KPIs
-                  </div>
-                ) : (
-                  <div style={{ height: Math.max(270, currencyKpis.length * 42) }}>
-                    <Bar
-                      data={{
-                        labels: currencyKpis.map((k) => k.name),
-                        datasets: [
-                          {
-                            data: currencyKpis.map((k) => k.value),
-                            backgroundColor: '#94a3b8',
-                            barThickness: 1.5,
-                          },
-                        ],
-                      }}
-                      options={buildLollipopOptions(currencyKpis, 'Currency')}
-                      plugins={[lollipopDotPlugin]}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="border border-slate-200 bg-white flex flex-col">
-              <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
-                Percent KPIs
-              </div>
-              <div className="p-2 h-[310px] overflow-y-auto custom-scrollbar">
-                {percentKpis.length === 0 ? (
-                  <div className="h-full flex items-center justify-center text-xs text-slate-500">
-                    No percent KPIs
-                  </div>
-                ) : (
-                  <div style={{ height: Math.max(270, percentKpis.length * 36) }}>
-                    <Bar
-                      data={{
-                        labels: percentKpis.map((k) => k.name),
-                        datasets: [
-                          {
-                            data: percentKpis.map((k) => k.value),
-                            backgroundColor: '#5a9641',
-                            barThickness: 24,
-                          },
-                        ],
-                      }}
-                      options={buildGreenBarOptions(percentKpis, 'Percent')}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {hasEmploymentGroups && (
-              <div className="border border-slate-200 bg-white flex flex-col">
-                <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
-                  Employment (no.) KPIs
-                </div>
-                <div className="p-2 h-[310px] overflow-y-auto custom-scrollbar">
-                  {employmentNoKpis.length === 0 ? (
-                    <div className="h-full flex items-center justify-center text-xs text-slate-500">
-                      No employment count KPIs
+                    >
+                      <Bar
+                        data={{
+                          labels: numericalKpis.map((k) => k.name),
+                          datasets: [
+                            {
+                              data: numericalKpis.map((k) => k.value),
+                              backgroundColor: '#5a9641',
+                              barThickness: 10,
+                            },
+                          ],
+                        }}
+                        options={buildGreenBarOptions(
+                          numericalKpis,
+                          'Numerical'
+                        )}
+                      />
                     </div>
-                  ) : (
-                    <div style={{ height: Math.max(270, employmentNoKpis.length * 46) }}>
+                  </div>
+                </div>
+              )}
+
+              {currencyKpis.length > 0 && (
+                <div className="border border-slate-200 bg-white flex flex-col">
+                  <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
+                    Currency KPIs
+                  </div>
+                  <div className="p-2 h-[310px] overflow-y-auto custom-scrollbar">
+                    <div
+                      style={{
+                        height: Math.max(270, currencyKpis.length * 42),
+                      }}
+                    >
+                      <Bar
+                        data={{
+                          labels: currencyKpis.map((k) => k.name),
+                          datasets: [
+                            {
+                              data: currencyKpis.map((k) => k.value),
+                              backgroundColor: '#94a3b8',
+                              barThickness: 1.5,
+                            },
+                          ],
+                        }}
+                        options={buildLollipopOptions(currencyKpis, 'Currency')}
+                        plugins={[lollipopDotPlugin]}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {percentKpis.length > 0 && (
+                <div className="border border-slate-200 bg-white flex flex-col">
+                  <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
+                    Percent KPIs
+                  </div>
+                  <div className="p-2 h-[310px] overflow-y-auto custom-scrollbar">
+                    <div
+                      style={{ height: Math.max(270, percentKpis.length * 36) }}
+                    >
+                      <Bar
+                        data={{
+                          labels: percentKpis.map((k) => k.name),
+                          datasets: [
+                            {
+                              data: percentKpis.map((k) => k.value),
+                              backgroundColor: '#5a9641',
+                              barThickness: 24,
+                            },
+                          ],
+                        }}
+                        options={buildGreenBarOptions(percentKpis, 'Percent')}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {hasEmploymentGroups && employmentNoKpis.length > 0 && (
+                <div className="border border-slate-200 bg-white flex flex-col">
+                  <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
+                    Employment (no.) KPIs
+                  </div>
+                  <div className="p-2 h-[310px] overflow-y-auto custom-scrollbar">
+                    <div
+                      style={{
+                        height: Math.max(270, employmentNoKpis.length * 46),
+                      }}
+                    >
                       <Bar
                         data={{
                           labels: employmentNoKpis.map((k) => k.name),
@@ -664,27 +1005,28 @@ export function StateView({
                             },
                           ],
                         }}
-                        options={buildLollipopOptions(employmentNoKpis, 'Numerical')}
+                        options={buildLollipopOptions(
+                          employmentNoKpis,
+                          'Numerical'
+                        )}
                         plugins={[lollipopDotPlugin]}
                       />
                     </div>
-                  )}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {hasEmploymentGroups && (
-              <div className="border border-slate-200 bg-white flex flex-col">
-                <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
-                  Employment (Person Days) KPIs
-                </div>
-                <div className="p-2 h-[310px] overflow-y-auto custom-scrollbar">
-                  {employmentDaysKpis.length === 0 ? (
-                    <div className="h-full flex items-center justify-center text-xs text-slate-500">
-                      No person-day KPIs
-                    </div>
-                  ) : (
-                    <div style={{ height: Math.max(270, employmentDaysKpis.length * 55) }}>
+              {hasEmploymentGroups && employmentDaysKpis.length > 0 && (
+                <div className="border border-slate-200 bg-white flex flex-col">
+                  <div className="bg-[#718666] py-1.5 px-2 text-center text-xs font-bold text-white">
+                    Employment (Person Days) KPIs
+                  </div>
+                  <div className="p-2 h-[310px] overflow-y-auto custom-scrollbar">
+                    <div
+                      style={{
+                        height: Math.max(270, employmentDaysKpis.length * 55),
+                      }}
+                    >
                       <Bar
                         data={{
                           labels: employmentDaysKpis.map((k) => k.name),
@@ -696,165 +1038,180 @@ export function StateView({
                             },
                           ],
                         }}
-                        options={buildLollipopOptions(employmentDaysKpis, 'Numerical')}
+                        options={buildLollipopOptions(
+                          employmentDaysKpis,
+                          'Numerical'
+                        )}
                         plugins={[lollipopDotPlugin]}
                       />
                     </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Social Category / Gender Distribution of KPIs */}
-          <div className="border border-slate-200 bg-white flex flex-col">
-            <div className="bg-[#718666] py-1.5 px-3 text-center text-xs font-bold text-white">
-              Social Category-wise Distribution of KPIs
-            </div>
-            <div className="p-3">
-              {socialGroups.length > 0 ? (
-                <>
-                  <div className="flex items-center gap-4 text-[11px] text-slate-700 mb-2">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 bg-[#d49a2a] inline-block" />
-                      SC Category
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 bg-[#9e473c] inline-block" />
-                      ST Category
-                    </span>
                   </div>
-                  <div className="flex flex-col items-center">
-                    <div className="w-full max-w-[260px] h-[195px]">
-                      <Doughnut
-                        data={buildSocialDoughnutData(socialGroups)}
-                        options={buildDoughnutOptions(socialGroups)}
-                        plugins={[centerTextPlugin]}
-                      />
-                    </div>
-                    <div className="text-[11px] text-slate-700 mt-1">
-                      Social Category Distribution
-                    </div>
-                  </div>
-                </>
-              ) : genderGroups.length > 0 ? (
-                <>
-                  <div className="flex items-center gap-4 text-[11px] text-slate-700 mb-2">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 bg-[#5086a7] inline-block" />
-                      Male
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 bg-[#e28b3b] inline-block" />
-                      Female
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 bg-[#da5853] inline-block" />
-                      Transgender
-                    </span>
-                  </div>
-                  <div className="flex flex-col items-center">
-                    <div className="w-full max-w-[260px] h-[195px]">
-                      <Doughnut
-                        data={{
-                          labels: genderGroups.map((k) => k.genderTag ?? 'Other'),
-                          datasets: [
-                            {
-                              data: genderGroups.map((k) => k.value),
-                              backgroundColor: genderGroups.map((k) =>
-                                k.genderTag === 'Male'
-                                  ? '#5086a7'
-                                  : k.genderTag === 'Female'
-                                  ? '#e28b3b'
-                                  : '#da5853'
-                              ),
-                              borderColor: '#ffffff',
-                              borderWidth: 2,
-                            },
-                          ],
-                        }}
-                        options={buildDoughnutOptions(genderGroups)}
-                        plugins={[centerTextPlugin]}
-                      />
-                    </div>
-                    <div className="text-[11px] text-slate-700 mt-1">
-                      Gender Distribution
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <div className="h-[140px] flex items-center justify-center text-xs text-slate-500">
-                  No social category or gender breakdown KPIs under current filters
                 </div>
               )}
             </div>
-          </div>
+          )}
 
-          {/* KPIs (All): Information Summary Table + Selected KPI Detail */}
+          {/* Gender-wise & Social Category-wise Distribution of KPIs */}
+          {(hasGenderDist || hasSocialDist) && (
+            <div className={`grid grid-cols-1 ${distGridCols} gap-2`}>
+              {hasGenderDist && (
+                <div className="border border-slate-200 bg-white flex flex-col">
+                  <div className="bg-[#718666] py-1.5 px-3 text-center text-xs font-bold text-white">
+                    Gender-wise Distribution of KPIs
+                  </div>
+                  <div className="bg-[#f7f9f7] flex-1 flex flex-col">
+                    <div className="flex flex-wrap items-center gap-5 text-[11px] text-slate-800 px-3 py-2 border-b border-slate-300">
+                      {activeGenderLegendTags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <span
+                            className="w-2.5 h-2.5 inline-block"
+                            style={{
+                              backgroundColor: GENDER_COLORS[tag] ?? '#849eb8',
+                            }}
+                          />
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                    <div
+                      className={`grid grid-cols-1 ${
+                        genderDistributions.length > 1 ? 'sm:grid-cols-2' : ''
+                      } gap-3 flex-1`}
+                    >
+                      {genderDistributions.map(({ name, items }) => (
+                        <div
+                          key={name}
+                          className="flex flex-col items-center justify-between pt-2"
+                        >
+                          <div className="w-full max-w-[320px] h-[220px]">
+                            <Doughnut
+                              data={buildDoughnutData(
+                                items,
+                                GENDER_COLORS,
+                                (k) => k.genderTag ?? 'Other'
+                              )}
+                              options={buildDoughnutOptions(items)}
+                              plugins={[centerTextPlugin]}
+                            />
+                          </div>
+                          <div className="w-full border-t border-slate-200 bg-[#f4f7ee] py-1 px-2 text-center text-[11px] font-medium text-[#2f5222]">
+                            {name}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {hasSocialDist && (
+                <div className="border border-slate-200 bg-white flex flex-col">
+                  <div className="bg-[#718666] py-1.5 px-3 text-center text-xs font-bold text-white">
+                    Social Category-wise Distribution of KPIs
+                  </div>
+                  <div className="bg-[#f7f9f7] flex-1 flex flex-col">
+                    <div className="flex flex-wrap items-center gap-5 text-[11px] text-slate-800 px-3 py-2 border-b border-slate-300">
+                      {activeSocialLegendTags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <span
+                            className="w-2.5 h-2.5 inline-block"
+                            style={{
+                              backgroundColor: SOCIAL_COLORS[tag] ?? '#849eb8',
+                            }}
+                          />
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                    <div
+                      className={`grid grid-cols-1 ${
+                        socialDistributions.length > 1 ? 'sm:grid-cols-2' : ''
+                      } gap-3 flex-1`}
+                    >
+                      {socialDistributions.map(({ name, items }) => (
+                        <div
+                          key={name}
+                          className="flex flex-col items-center justify-between pt-2"
+                        >
+                          <div className="w-full max-w-[320px] h-[220px]">
+                            <Doughnut
+                              data={buildDoughnutData(
+                                items,
+                                SOCIAL_COLORS,
+                                (k) => k.socialTag ?? 'Other'
+                              )}
+                              options={buildDoughnutOptions(items)}
+                              plugins={[centerTextPlugin]}
+                            />
+                          </div>
+                          <div className="w-full border-t border-slate-200 bg-[#f4f7ee] py-1 px-2 text-center text-[11px] font-medium text-[#2f5222]">
+                            {name}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* KPIs (All): Information Summary Table */}
           <div className="border border-slate-200 bg-white flex flex-col">
-            <div className="bg-[#718666] py-1.5 px-3 text-center text-xs font-bold text-white">
+            <div className="bg-[#718666] py-2 px-3 text-center text-xs font-bold text-white">
               KPIs (All): Information Summary Table
             </div>
             <div className="px-3 py-2 text-xs text-slate-900 border-b border-slate-200 bg-white">
-              <strong>Scheme: {scheme.name}</strong>{' '}
+              Scheme: <strong>{scheme.name}</strong>{' '}
               <span className="italic">
                 (for {stateLabel} - {districtText})
               </span>
             </div>
-            <div className="px-3 py-2 border-b border-slate-200 bg-white">
-              <label
-                htmlFor="state-kpi-selection"
-                className="block text-[11px] font-semibold text-slate-700 mb-1"
-              >
-                Select KPI for detail inspection
-              </label>
-              <SearchableSelect
-                id="state-kpi-selection"
-                aria-label="Select KPI for detail inspection"
-                value={
-                  selectedKpiId === ALL_KPIS_ID
-                    ? ALL_KPIS_ID
-                    : activeKpi?.id ?? ''
-                }
-                onChange={setSelectedKpiId}
-                options={[
-                  ...(stateKpis.length > 0
-                    ? [{ value: ALL_KPIS_ID, label: 'All KPIs' }]
-                    : []),
-                  ...stateKpis.map((kpi) => ({
-                    value: kpi.id,
-                    label: allSchemesSelected
-                      ? `${kpi.name} — ${kpi.schemeName}`
-                      : kpi.name,
-                  })),
-                ]}
-                className="w-full h-7 px-2 text-xs bg-white border border-slate-300 text-slate-900 focus:outline-none"
-                placeholder="No KPIs available"
-              />
-              {selectedKpiId === ALL_KPIS_ID && (
-                <div className="mt-1 text-[11px] text-slate-500">
-                  All KPIs are included in the summary; no single KPI is selected.
-                </div>
-              )}
-            </div>
 
-            <div className="overflow-x-auto max-h-[300px] overflow-y-auto custom-scrollbar">
+            <div className="overflow-x-auto max-h-[280px] overflow-y-auto custom-scrollbar">
               <table className="w-full text-left border-collapse text-[11px]">
-                <thead className="sticky top-0 bg-[#c8d6bd] border-b border-slate-300">
+                <thead className="sticky top-0 bg-[#b8d49c] border-b border-slate-300 z-10">
                   <tr className="text-slate-900 font-semibold">
                     {allSchemesSelected && (
-                      <th className="py-1.5 px-2.5">Scheme</th>
+                      <th className="py-2 px-2.5 border-r border-slate-200/70">
+                        Scheme
+                      </th>
                     )}
-                    <th className="py-1.5 px-2.5">KPI</th>
-                    <th className="py-1.5 px-2">KPI Category</th>
-                    <th className="py-1.5 px-2">Data Time Range</th>
-                    <th className="py-1.5 px-2">Unit (State)</th>
-                    <th className="py-1.5 px-2">Dyn_Dist..</th>
-                    <th className="py-1.5 px-2.5 text-right">KPI Value (State)</th>
+                    <th
+                      onClick={() => setKpiSortAsc((prev) => !prev)}
+                      title="Click to toggle KPI sort order"
+                      className="py-2 px-2.5 border-r border-slate-200/70 cursor-pointer select-none"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span>KPI</span>
+                        <span className="text-[10px] font-bold text-slate-700">
+                          {kpiSortAsc ? 'A↓' : 'Z↓'}
+                        </span>
+                      </div>
+                    </th>
+                    <th className="py-2 px-2 border-r border-slate-200/70">
+                      KPI Category
+                    </th>
+                    <th className="py-2 px-2 border-r border-slate-200/70">
+                      Data Time Range
+                    </th>
+                    <th className="py-2 px-2 border-r border-slate-200/70">
+                      Unit (State)
+                    </th>
+                    <th className="py-2 px-2 border-r border-slate-200/70">
+                      Dyn_Dist..
+                    </th>
+                    <th className="py-2 px-2.5 text-center">KPI Value (State)</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {stateKpis.map((k, idx) => (
+                  {sortedStateKpis.map((k, idx) => (
                     <tr
                       key={k.id}
                       onClick={() => setSelectedKpiId(k.id)}
@@ -862,22 +1219,28 @@ export function StateView({
                         activeKpi?.id === k.id
                           ? 'bg-[#e3edd9] font-medium'
                           : idx % 2 === 1
-                          ? 'bg-[#f4f6f8] hover:bg-[#ebf2e4]'
+                          ? 'bg-[#f8faf7] hover:bg-[#ebf2e4]'
                           : 'bg-white hover:bg-[#ebf2e4]'
                       }`}
                     >
                       {allSchemesSelected && (
-                        <td className="py-1.5 px-2.5 text-slate-700">
+                        <td className="py-1.5 px-2.5 text-slate-700 border-r border-slate-100">
                           {k.schemeName}
                         </td>
                       )}
-                      <td className="py-1.5 px-2.5 text-slate-900">{k.name}</td>
-                      <td className="py-1.5 px-2 text-slate-700">{k.kpiCategory}</td>
-                      <td className="py-1.5 px-2 text-slate-600 whitespace-nowrap">
+                      <td className="py-1.5 px-2.5 text-slate-900 border-r border-slate-100">
+                        {k.name}
+                      </td>
+                      <td className="py-1.5 px-2 text-slate-700 border-r border-slate-100">
+                        {k.kpiCategory}
+                      </td>
+                      <td className="py-1.5 px-2 text-slate-600 whitespace-nowrap border-r border-slate-100">
                         {k.dataTimeRange}
                       </td>
-                      <td className="py-1.5 px-2 text-slate-700">{k.unit}</td>
-                      <td className="py-1.5 px-2 text-slate-600">
+                      <td className="py-1.5 px-2 text-slate-700 border-r border-slate-100">
+                        {k.unit}
+                      </td>
+                      <td className="py-1.5 px-2 text-slate-600 border-r border-slate-100">
                         {k.dynDistLabel ?? ''}
                       </td>
                       <td className="py-1.5 px-2.5 text-right tabular-nums text-slate-900">
@@ -888,55 +1251,305 @@ export function StateView({
                 </tbody>
               </table>
             </div>
+          </div>
 
-            {activeKpi && (
-              <div className="p-3 bg-[#f2f6ee] border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div>
-                  <span className="font-bold text-slate-900">
-                    Selected KPI: {activeKpi.name}
-                  </span>
-                  <span className="text-slate-600 ml-3">
-                    Value:{' '}
-                    <strong className="tabular-nums text-slate-900">
-                      {formatExactValue(activeKpi.value, activeKpi.kind)}
-                    </strong>{' '}
-                    {activeKpi.unit} · {activeKpi.kpiCategory} · {activeKpi.frequency}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-                  <span
-                    className={`px-2 py-1 ${
-                      activeKpi.isBeneficiary ? 'bg-[#7ebc79]' : 'bg-[#e08b89]'
-                    }`}
-                  >
-                    {activeKpi.isBeneficiary
-                      ? 'Beneficiary KPIs'
-                      : 'Non-Beneficiary KPIs'}
-                  </span>
-                  <span
-                    className={`px-2 py-1 ${
-                      activeKpi.isCritical ? 'bg-[#7ebc79]' : 'bg-[#e08b89]'
-                    }`}
-                  >
-                    {activeKpi.isCritical ? 'Critical KPIs' : 'Non-Critical KPIs'}
-                  </span>
-                  <span
-                    className={`px-2 py-1 ${
-                      activeKpi.isSectoral ? 'bg-[#7ebc79]' : 'bg-[#e08b89]'
-                    }`}
-                  >
-                    {activeKpi.isSectoral ? 'Sectoral KPIs' : 'Non-Sectoral KPIs'}
-                  </span>
-                  <span
-                    className={`px-2 py-1 ${
-                      activeKpi.isTarget ? 'bg-[#7ebc79]' : 'bg-[#e08b89]'
-                    }`}
-                  >
-                    {activeKpi.isTarget ? 'Target KPIs' : 'Non-Target KPIs'}
-                  </span>
-                </div>
+          {/* KPI (per Selection): Information in Detail and State-wise Distribution of Value */}
+          <div className="border border-slate-300 bg-white flex flex-col">
+            <div className="bg-[#718666] py-2 px-3 text-center text-xs font-bold text-white">
+              KPI (per Selection): Information in Detail and State-wise Distribution of Value
+            </div>
+
+            <div className="px-3 py-2 bg-[#dbf1d5] border-b border-slate-300">
+              <label
+                htmlFor="state-kpi-selection"
+                className="block text-[11px] font-bold text-slate-900 mb-1"
+              >
+                Please select at least one KPI ⤵
+              </label>
+              <SearchableSelect
+                id="state-kpi-selection"
+                aria-label="Please select at least one KPI"
+                value={
+                  selectedKpiId === ALL_KPIS_ID
+                    ? ALL_KPIS_ID
+                    : activeKpi?.id ?? ''
+                }
+                onChange={setSelectedKpiId}
+                options={[
+                  ...(sortedStateKpis.length > 0
+                    ? [{ value: ALL_KPIS_ID, label: 'All KPIs' }]
+                    : []),
+                  ...sortedStateKpis.map((kpi) => ({
+                    value: kpi.id,
+                    label: allSchemesSelected
+                      ? `${kpi.name} — ${kpi.schemeName}`
+                      : kpi.name,
+                  })),
+                ]}
+                className="w-full h-7 px-2 text-xs bg-white border border-slate-400 text-slate-900 focus:outline-none"
+                placeholder="No KPIs available"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12">
+              {/* Left Column: Selected KPI Metadata + Classification Badges */}
+              <div className="lg:col-span-4 bg-[#f5f6f5] border-b lg:border-b-0 lg:border-r border-slate-200 p-4 flex flex-col justify-between min-h-[360px]">
+                {activeKpi ? (
+                  <>
+                    <div className="my-auto space-y-1.5 text-[12px] text-slate-800">
+                      <div className="text-[13px]">
+                        <span className="text-slate-600">Selected KPI:</span>{' '}
+                        <span className="font-bold text-[#4c7d36]">
+                          {activeKpi.name}{' '}
+                          <span className="italic">
+                            (
+                            {selectedStateName === 'All'
+                              ? 'for All states'
+                              : `for ${selectedStateName}`}
+                            )
+                          </span>
+                        </span>
+                      </div>
+                      <div>
+                        <span>Scheme Name:</span>{' '}
+                        <span className="font-semibold text-[#4c7d36]">
+                          {activeKpi.schemeName || scheme.name}
+                        </span>
+                      </div>
+                      <div>
+                        <span>KPI Category:</span>{' '}
+                        <span className="font-semibold text-[#4c7d36]">
+                          {activeKpi.kpiCategory}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-6">
+                        <span>
+                          <span>KPI Value:</span>{' '}
+                          <span className="font-semibold text-[#4c7d36] tabular-nums">
+                            {formatExactValue(activeKpi.value, activeKpi.kind)}
+                          </span>
+                        </span>
+                        <span>
+                          <span>Unit:</span>{' '}
+                          <span className="font-semibold text-[#4c7d36]">
+                            {activeKpi.unit}
+                          </span>
+                        </span>
+                      </div>
+                      <div>
+                        <span>KPI Value Type:</span>{' '}
+                        <span className="font-semibold text-[#4c7d36]">
+                          {activeKpi.valueType}
+                        </span>
+                      </div>
+                      <div>
+                        <span>Data Frequency:</span>{' '}
+                        <span className="font-semibold text-[#4c7d36]">
+                          {activeKpi.frequency}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-4">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <div
+                          className={`py-2.5 px-2 text-center text-[11px] font-bold ${
+                            activeKpi.isBeneficiary
+                              ? 'bg-[#b6dbb0] text-[#1f4f1c]'
+                              : 'bg-[#ecd0d0] text-[#5c2b2b]'
+                          }`}
+                        >
+                          {activeKpi.isBeneficiary
+                            ? 'Beneficiary KPIs'
+                            : 'Non-Beneficiary KPIs'}
+                        </div>
+                        <div
+                          className={`py-2.5 px-2 text-center text-[11px] font-bold ${
+                            activeKpi.isCritical
+                              ? 'bg-[#b6dbb0] text-[#1f4f1c]'
+                              : 'bg-[#ecd0d0] text-[#5c2b2b]'
+                          }`}
+                        >
+                          {activeKpi.isCritical
+                            ? 'Critical KPIs'
+                            : 'Non-Critical KPIs'}
+                        </div>
+                        <div
+                          className={`py-2.5 px-2 text-center text-[11px] font-bold ${
+                            activeKpi.isSectoral
+                              ? 'bg-[#b6dbb0] text-[#1f4f1c]'
+                              : 'bg-[#ecd0d0] text-[#5c2b2b]'
+                          }`}
+                        >
+                          {activeKpi.isSectoral
+                            ? 'Sectoral KPIs'
+                            : 'Non-Sectoral KPIs'}
+                        </div>
+                        <div
+                          className={`py-2.5 px-2 text-center text-[11px] font-bold ${
+                            activeKpi.isTarget
+                              ? 'bg-[#b6dbb0] text-[#1f4f1c]'
+                              : 'bg-[#ecd0d0] text-[#5c2b2b]'
+                          }`}
+                        >
+                          {activeKpi.isTarget
+                            ? 'Target KPIs'
+                            : 'Non-Target KPIs'}
+                        </div>
+                      </div>
+                      <div className="mt-2 text-[10px] italic text-slate-700">
+                        <span className="text-[#3d6b29] font-semibold">
+                          ▲ Green color
+                        </span>{' '}
+                        = KPI belongs to the category;{' '}
+                        <span className="text-[#b91c1c] font-semibold">
+                          Red Color
+                        </span>{' '}
+                        = KPI does not belong to the category.
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="my-auto text-center text-xs text-slate-500">
+                    {selectedKpiId === ALL_KPIS_ID
+                      ? 'Select a specific KPI above to inspect its detail and state-wise distribution.'
+                      : 'No KPI selected.'}
+                  </div>
+                )}
               </div>
-            )}
+
+              {/* Right Column: State-wise Distribution of Value Bar Chart */}
+              <div className="lg:col-span-8 bg-white p-3 flex flex-col">
+                {activeKpi && stateWiseDistribution.length > 0 ? (
+                  <>
+                    <div className="flex items-center gap-2 mb-2 px-1 text-[10px] font-semibold text-slate-700">
+                      <span className="tabular-nums">
+                        {formatIndianCompact(
+                          stateWiseBounds.min,
+                          activeKpi.kind,
+                          activeKpi.unit
+                        )}
+                      </span>
+                      <div
+                        className="flex-1 h-3"
+                        style={{
+                          background:
+                            'linear-gradient(to right, #d7e3cf, #6f8f5f)',
+                        }}
+                      />
+                      <span className="tabular-nums">
+                        {formatIndianCompact(
+                          stateWiseBounds.max,
+                          activeKpi.kind,
+                          activeKpi.unit
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="h-[340px] overflow-y-auto custom-scrollbar pr-1">
+                      <div
+                        style={{
+                          height: Math.max(
+                            320,
+                            stateWiseDistribution.length * 24
+                          ),
+                        }}
+                      >
+                        <Bar
+                          data={{
+                            labels: stateWiseDistribution.map((d) => d.state),
+                            datasets: [
+                              {
+                                data: stateWiseDistribution.map((d) => d.value),
+                                backgroundColor: stateWiseDistribution.map(
+                                  (d) =>
+                                    getSageGradientColor(
+                                      d.value,
+                                      stateWiseBounds.min,
+                                      stateWiseBounds.max
+                                    )
+                                ),
+                                borderColor: stateWiseDistribution.map((d) =>
+                                  d.state === selectedStateName
+                                    ? '#2f5222'
+                                    : 'transparent'
+                                ),
+                                borderWidth: stateWiseDistribution.map((d) =>
+                                  d.state === selectedStateName ? 1.5 : 0
+                                ),
+                                barThickness: 12,
+                              },
+                            ],
+                          }}
+                          options={{
+                            indexAxis: 'y',
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            onClick: (_evt, elements) => {
+                              if (elements.length > 0) {
+                                const picked =
+                                  stateWiseDistribution[elements[0].index];
+                                if (picked) onSelectStateName(picked.state);
+                              }
+                            },
+                            layout: { padding: { right: 68 } },
+                            plugins: {
+                              legend: { display: false },
+                              datalabels: {
+                                anchor: 'end',
+                                align: 'right',
+                                offset: 4,
+                                color: '#374151',
+                                font: { size: 9, weight: 600 },
+                                formatter: (val) =>
+                                  formatIndianCompact(
+                                    val,
+                                    activeKpi.kind,
+                                    activeKpi.unit
+                                  ),
+                              },
+                              tooltip: {
+                                callbacks: {
+                                  label: (ctx) =>
+                                    `${formatExactValue(ctx.parsed.x ?? 0, activeKpi.kind)} ${activeKpi.unit ?? ''}`,
+                                },
+                              },
+                            },
+                            scales: {
+                              x: {
+                                display: false,
+                                beginAtZero: true,
+                                suggestedMax:
+                                  Math.max(1, stateWiseBounds.max) * 1.18,
+                              },
+                              y: {
+                                grid: { display: false },
+                                border: { color: '#cbd5e1' },
+                                ticks: {
+                                  color: '#1f2937',
+                                  font: { size: 9 },
+                                  autoSkip: false,
+                                  callback: (_val, idx) =>
+                                    wrapStateTickLabel(
+                                      stateWiseDistribution[idx]?.state ?? ''
+                                    ),
+                                },
+                              },
+                            },
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="h-[340px] flex items-center justify-center text-xs text-slate-500">
+                    {activeKpi
+                      ? 'No state-wise data available for the selected KPI under current filters.'
+                      : 'Select a specific KPI to view its state-wise distribution.'}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </>
       )}

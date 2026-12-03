@@ -35,7 +35,7 @@ export function inferKpiKind(ratioNonRatio, unit) {
   if ((ratioNonRatio || '').toUpperCase() === 'R' || u === '%') {
     return 'Percent';
   }
-  if (/rs\.?|inr|\bcrore\b|million\s*us\$|₹/i.test(u)) {
+  if (/rs\.?|inr|\bcrore\b|us\s*\$|us\s*dollar|₹/i.test(u)) {
     return 'Currency';
   }
   return 'Numerical';
@@ -51,10 +51,12 @@ export function extractGenderTag(kpiName) {
 
 export function extractSocialTag(kpiName) {
   const name = kpiName || '';
-  if (/sc\s*\/\s*st|\bsc\s+st\b|\bscst\b|sc\s*&\s*st/i.test(name)) return 'SC/ST';
-  if (/\(SC\)|\bSC\b|-SC\b/i.test(name)) return 'SC Category';
-  if (/\(ST\)|\bST\b|-ST\b/i.test(name)) return 'ST Category';
-  if (/\(OBC\)|\bOBC\b/i.test(name)) return 'OBC Category';
+  if (/sc\s*\/\s*st|\bsc\s+(?:and|or|&)?\s*st\b|\bscst\b/i.test(name)) {
+    return 'SC/ST';
+  }
+  if (/\(SC\b|\bSC\b|-SC\b/i.test(name)) return 'SC Category';
+  if (/\(ST\b|\bST\b|-ST\b/i.test(name)) return 'ST Category';
+  if (/\(OBC\b|\bOBC\b|-OBC\b/i.test(name)) return 'OBC Category';
   if (/minority/i.test(name)) return 'Minority';
   return 'Other';
 }
@@ -105,23 +107,71 @@ const BOOLEAN_ROW_FIELDS = [
   'Beneficiary_Oriented_Status',
 ];
 
-export function normalizeUnifiedReportRow(row) {
-  const normalized = Object.fromEntries(
-    Object.entries(row).map(([key, value]) => [
-      key,
-      typeof value === 'string' ? value.trim() : value,
-    ])
+const NUMERIC_ROW_FIELDS = [
+  'State_Code',
+  'District_Code',
+  'Ministry_DGQI',
+  'Scheme_DGQI_Score',
+  'Abs_District_Level_Value',
+  'Abs_State_Level_Value',
+  'Abs_National_Level_Value',
+];
+
+function cleanNormalizedString(value) {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString().slice(0, 10);
+  }
+  const text = String(value).replace(/\s+/g, ' ').trim();
+  const upper = text.toUpperCase();
+  if (upper === 'NULL' || upper === 'NA') return '';
+  return text;
+}
+
+function cleanNormalizedNumber(value) {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const text = String(value).trim();
+  if (!text || text.toUpperCase() === 'NULL' || text.toUpperCase() === 'NA') {
+    return null;
+  }
+  const parsed = Number(text);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function isValidUnifiedRow(row) {
+  return Boolean(
+    row &&
+      row.scheme_name &&
+      row.sector_name &&
+      row.dep_name &&
+      row.dep_name !== '-1'
   );
+}
+
+export function normalizeUnifiedReportRow(row) {
+  const normalized = {};
+
+  for (const [key, value] of Object.entries(row || {})) {
+    if (NUMERIC_ROW_FIELDS.includes(key)) {
+      normalized[key] = cleanNormalizedNumber(value);
+    } else if (typeof value === 'boolean') {
+      normalized[key] = value;
+    } else {
+      normalized[key] = cleanNormalizedString(value);
+    }
+  }
 
   for (const field of BOOLEAN_ROW_FIELDS) {
     normalized[field] =
       typeof normalized[field] === 'boolean'
         ? normalized[field]
-        : normalized[field]?.toUpperCase() === 'Y';
+        : String(normalized[field] ?? '').trim().toUpperCase() === 'Y';
   }
 
-  normalized.Ratio_NonRatio =
-    normalized['Ratio/NonRatio'] ?? normalized.Ratio_NonRatio ?? '';
+  normalized.Ratio_NonRatio = cleanNormalizedString(
+    row?.['Ratio/NonRatio'] ?? normalized.Ratio_NonRatio
+  );
 
   return normalized;
 }

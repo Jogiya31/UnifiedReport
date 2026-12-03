@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 export function SearchableSelect({
-  ariaLabel,
+  ariaLabel: ariaLabelProp,
+  'aria-label': ariaLabelAttr,
   className,
   id,
   onChange,
@@ -9,6 +10,7 @@ export function SearchableSelect({
   placeholder = 'Select an option',
   value,
 }) {
+  const ariaLabel = ariaLabelProp || ariaLabelAttr || placeholder;
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);

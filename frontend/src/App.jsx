@@ -6,6 +6,7 @@ import { StateView } from './components/views/StateView';
 import {
   buildFilterOptionsFromRows,
   buildNationalSchemesFromRows,
+  isValidUnifiedRow,
   normalizeUnifiedReportRow,
 } from './utils/dbTransform';
 
@@ -72,7 +73,9 @@ export default function App() {
           throw new Error('The API response did not contain a data array.');
         }
 
-        const rows = responseRows.map(normalizeUnifiedReportRow);
+        const rows = responseRows
+          .map(normalizeUnifiedReportRow)
+          .filter(isValidUnifiedRow);
         setRawRows(rows);
         setFilterOptions(payload.filters || buildFilterOptionsFromRows(rows));
 

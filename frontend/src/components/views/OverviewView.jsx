@@ -57,6 +57,11 @@ function splitDepartmentLabel(label) {
 
 function filterKpisForScheme(kpis, filters) {
   return kpis.filter((k) => {
+    if (
+      filters.periodicity !== "All" &&
+      k.frequency !== filters.periodicity
+    )
+      return false;
     if (filters.beneficiaryKpi === "Beneficiary KPIs" && !k.isBeneficiary)
       return false;
     if (filters.beneficiaryKpi === "Non-Beneficiary KPIs" && k.isBeneficiary)
@@ -89,11 +94,6 @@ export function OverviewView({
         filteredKpis: filterKpisForScheme(sch.kpis, filters),
       }))
       .filter((sch) => {
-        if (
-          filters.periodicity !== "All" &&
-          sch.periodicity !== filters.periodicity
-        )
-          return false;
         if (
           filters.granularity !== "All" &&
           sch.granularity !== filters.granularity
