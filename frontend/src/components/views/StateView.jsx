@@ -22,6 +22,45 @@ import {
 } from '../StateFilterStrip';
 import { StateFilterStrip } from '../StateFilterStrip';
 
+const SOCIAL_COLORS = {
+  'SC Category': '#d49a2a',
+  'ST Category': '#9e473c',
+  'SC/ST': '#97c188',
+  'OBC Category': '#7ebc79',
+  Minority: '#b497bd',
+  Other: '#849eb8',
+};
+
+const SOCIAL_TAG_ORDER = new Map([
+  ['SC Category', 0],
+  ['ST Category', 1],
+  ['SC/ST', 2],
+  ['OBC Category', 3],
+  ['Minority', 4],
+  ['Other', 5],
+]);
+
+function getSocialDistributionName(kpiName) {
+  const name = String(kpiName ?? '').trim();
+  if (/workers\s+against\s+active\s+workers/i.test(name)) {
+    return 'Active Workers';
+  }
+  if (/persondays\s+out\s+of\s+total\s+persondays/i.test(name)) {
+    return 'Employment Generated (in PersonDays)';
+  }
+  const baseName = name
+    .replace(
+      /\(\s*(?:SC|ST|OBC|GEN|General|Minority)\s*(?:\/\s*(?:SC|ST|OBC))?\s*\)/gi,
+      ''
+    )
+    .replace(/^(?:SC|ST|OBC|Minority)\s+/i, '')
+    .replace(/\s*[-–—]\s*(?:SC|ST|OBC|Minority)\b/gi, '')
+    .replace(/\b(?:SC|ST|OBC|Minority)\b/gi, '')
+    .replace(/[\s\-–—()]+/g, ' ')
+    .trim();
+  return baseName || name;
+}
+
 export function StateView({
   rawRows,
   schemes,
@@ -210,10 +249,53 @@ export function StateView({
     [stateKpis]
   );
 
-  const socialGroups = useMemo(() => {
+  const socialDistributions = useMemo(() => {
     const items = stateKpis.filter((k) => k.isSocial && k.socialTag);
-    return items;
+    const hasSplitCategories = items.some(
+      (k) => k.socialTag !== 'SC/ST' && k.socialTag !== 'Other'
+    );
+    const filteredItems = hasSplitCategories
+      ? items.filter((k) => k.socialTag !== 'SC/ST')
+      : items;
+
+    const groups = new Map();
+    for (const kpi of filteredItems) {
+      const groupName = getSocialDistributionName(kpi.name);
+      if (!groups.has(groupName)) {
+        groups.set(groupName, new Map());
+      }
+      const byTag = groups.get(groupName);
+      const tag = kpi.socialTag ?? 'Other';
+      const existing = byTag.get(tag);
+      if (!existing) {
+        byTag.set(tag, { ...kpi });
+      } else {
+        existing.value = Number(existing.value || 0) + Number(kpi.value || 0);
+      }
+    }
+
+    return Array.from(groups, ([name, byTag]) => ({
+      name,
+      items: Array.from(byTag.values()).sort(
+        (a, b) =>
+          (SOCIAL_TAG_ORDER.get(a.socialTag) ?? 99) -
+          (SOCIAL_TAG_ORDER.get(b.socialTag) ?? 99)
+      ),
+    }));
   }, [stateKpis]);
+
+  const activeSocialLegendTags = useMemo(() => {
+    const seen = new Set();
+    for (const group of socialDistributions) {
+      for (const item of group.items) {
+        if (item.socialTag) seen.add(item.socialTag);
+      }
+    }
+    if (seen.size === 0) return [];
+    const ordered = ['SC Category', 'ST Category', 'SC/ST', 'OBC Category', 'Minority', 'Other']
+      .filter((tag) => seen.has(tag));
+    return ordered;
+  }, [socialDistributions]);
 
   const genderGroups = useMemo(() => {
     return stateKpis.filter((k) => k.isGender && k.genderTag);
@@ -316,14 +398,8 @@ export function StateView({
     datasets: [
       {
         data: items.map((k) => k.value),
-        backgroundColor: items.map((k) =>
-          k.socialTag === 'SC Category'
-            ? '#d49a2a'
-            : k.socialTag === 'ST Category'
-            ? '#9e473c'
-            : k.socialTag === 'SC/ST'
-            ? '#97c188'
-            : '#5a9641'
+        backgroundColor: items.map(
+          (k) => SOCIAL_COLORS[k.socialTag] ?? '#849eb8'
         ),
         borderColor: '#ffffff',
         borderWidth: 2,
@@ -333,33 +409,36 @@ export function StateView({
 
   const buildDoughnutOptions = (items) => {
     const total = items.reduce((a, b) => a + b.value, 0);
+    const kind = items[0]?.kind ?? 'Numerical';
+    const unit = items[0]?.unit;
     return {
       responsive: true,
       maintainAspectRatio: false,
-      cutout: '62%',
+      cutout: '72%',
       onClick: (_evt, elements) => {
         if (elements.length > 0) {
           const item = items[elements[0].index];
           if (item) setSelectedKpiId(item.id);
         }
       },
-      layout: { padding: 26 },
+      layout: { padding: { top: 28, bottom: 28, left: 48, right: 48 } },
       plugins: {
         legend: { display: false },
         datalabels: {
           anchor: 'end',
           align: 'end',
-          offset: 4,
+          offset: 5,
           color: '#111827',
           font: { size: 9, weight: 600 },
+          textAlign: 'center',
           formatter: (val, ctx) => {
             const lbl = ctx.chart.data.labels?.[ctx.dataIndex] ?? '';
-            return `${lbl}\n${formatIndianCompact(val, 'Numerical')}`;
+            return `${lbl}\n${formatIndianCompact(val, kind, unit)}`;
           },
         },
         centerText: {
           line1: 'All',
-          line2: formatIndianCompact(total, 'Numerical'),
+          line2: formatIndianCompact(total, kind, unit),
         },
       },
     };
@@ -711,30 +790,49 @@ export function StateView({
             <div className="bg-[#718666] py-1.5 px-3 text-center text-xs font-bold text-white">
               Social Category-wise Distribution of KPIs
             </div>
-            <div className="p-3">
-              {socialGroups.length > 0 ? (
+            <div className="p-3 bg-[#f7f9f7]">
+              {socialDistributions.length > 0 ? (
                 <>
-                  <div className="flex items-center gap-4 text-[11px] text-slate-700 mb-2">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 bg-[#d49a2a] inline-block" />
-                      SC Category
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 bg-[#9e473c] inline-block" />
-                      ST Category
-                    </span>
+                  <div className="flex flex-wrap items-center gap-5 text-[11px] text-slate-800 mb-3">
+                    {activeSocialLegendTags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="inline-flex items-center gap-1.5"
+                      >
+                        <span
+                          className="w-2.5 h-2.5 inline-block"
+                          style={{
+                            backgroundColor: SOCIAL_COLORS[tag] ?? '#849eb8',
+                          }}
+                        />
+                        {tag}
+                      </span>
+                    ))}
                   </div>
-                  <div className="flex flex-col items-center">
-                    <div className="w-full max-w-[260px] h-[195px]">
-                      <Doughnut
-                        data={buildSocialDoughnutData(socialGroups)}
-                        options={buildDoughnutOptions(socialGroups)}
-                        plugins={[centerTextPlugin]}
-                      />
-                    </div>
-                    <div className="text-[11px] text-slate-700 mt-1">
-                      Social Category Distribution
-                    </div>
+                  <div
+                    className={`grid grid-cols-1 ${
+                      socialDistributions.length > 1
+                        ? 'sm:grid-cols-2'
+                        : ''
+                    } gap-4 pb-1`}
+                  >
+                    {socialDistributions.map(({ name, items }) => (
+                      <div
+                        key={name}
+                        className="flex flex-col items-center"
+                      >
+                        <div className="w-full max-w-[320px] h-[220px]">
+                          <Doughnut
+                            data={buildSocialDoughnutData(items)}
+                            options={buildDoughnutOptions(items)}
+                            plugins={[centerTextPlugin]}
+                          />
+                        </div>
+                        <div className="text-[11px] font-medium text-slate-700 mt-1 text-center">
+                          {name}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </>
               ) : genderGroups.length > 0 ? (
@@ -754,7 +852,7 @@ export function StateView({
                     </span>
                   </div>
                   <div className="flex flex-col items-center">
-                    <div className="w-full max-w-[260px] h-[195px]">
+                    <div className="w-full max-w-[320px] h-[220px]">
                       <Doughnut
                         data={{
                           labels: genderGroups.map((k) => k.genderTag ?? 'Other'),
